@@ -12,7 +12,7 @@ SERVICE      ?=
 PHOTOS_COMPOSE = $(COMPOSE) --env-file .env.immich -f docker-compose.photos.yml
 
 .PHONY: help install start stop restart logs status fix-perms test-network \
-        maps-doctor maps-status hardware-api photos-up photos-down photos-logs clean
+        maps-doctor maps-status hardware-api boot-enable photos-up photos-down photos-logs clean
 
 help:
 	@echo "HomeLab — команды управления"
@@ -28,6 +28,7 @@ help:
 	@echo "  make maps-doctor   диагностика оффлайн-карт"
 	@echo "  make maps-status   быстрый статус TileServer и стиля"
 	@echo "  make hardware-api  установить/обновить hardware-api (CPU/GPU/диски)"
+	@echo "  make boot-enable   автозапуск стека при загрузке системы"
 	@echo "  make photos-up     запустить Immich (нужен .env.immich)"
 	@echo "  make photos-down   остановить Immich"
 	@echo "  make photos-logs   логи Immich"
@@ -106,6 +107,19 @@ hardware-api:
 	@sudo systemctl enable --now hardware-api
 	@sudo systemctl restart hardware-api
 	@curl -s http://localhost:8089/api/hardware | head -c 500; echo
+
+boot-enable:
+	@echo "== Автозапуск HomeLab =="
+	@sudo systemctl enable --now docker
+	@sudo mkdir -p /etc/systemd/system/docker.service.d
+	@sudo cp scripts/docker-homelib-mounts.conf /etc/systemd/system/docker.service.d/homelib-mounts.conf
+	@sudo cp scripts/homelib.service /etc/systemd/system/homelib.service
+	@sudo systemctl daemon-reload
+	@sudo systemctl enable --now homelib.service
+	@echo ""
+	@sudo systemctl status --no-pager homelib.service | head -20
+	@echo ""
+	@echo "Проверьте, что HDD монтируются через /etc/fstab (см. README)."
 
 photos-up:
 	@test -f .env.immich || (echo "Нет .env.immich. Сначала: cp .env.immich.example .env.immich && nano .env.immich"; exit 1)

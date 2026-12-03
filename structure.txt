@@ -27,6 +27,8 @@ auto-homelib/
 │   ├── maps-doctor.sh
 │   ├── hardware-api.py
 │   ├── hardware-api.service
+│   ├── homelib.service
+│   ├── docker-homelib-mounts.conf
 │   └── ...
 ├── navidrome/          # runtime-данные, НЕ коммитить
 ├── diagnosis.sh

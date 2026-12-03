@@ -601,6 +601,64 @@ docker exec homelib-nginx nginx -t
 docker exec homelib-nginx nginx -s reload
 ```
 
+### Автозапуск при загрузке системы
+
+У всех сервисов уже есть `restart: unless-stopped`, но одного этого мало: если контейнер был удалён или стек не поднимался после переустановки, Docker его не создаст. Добавлен systemd-юнит, который при загрузке делает `docker compose up -d`:
+
+```bash
+make boot-enable
+```
+
+Что он делает:
+
+- включает Docker в автозапуск (`systemctl enable docker`);
+- ставит `/etc/systemd/system/homelib.service`;
+- при старте проверяет, что `/mnt/hdd1` и `/mnt/hdd2` **смонтированы** — чтобы Docker не создал пустые каталоги на системном диске;
+- ставит drop-in для Docker, который заставляет демон ждать монтирования HDD до старта контейнеров;
+- поднимает основной compose-стек;
+- пытается стартовать `homelib-kiwix`, если контейнер существует;
+- запускает Immich, если рядом есть `.env.immich`.
+
+Проверка:
+
+```bash
+systemctl status homelib.service
+journalctl -u homelib.service -n 50 --no-pager
+```
+
+Если репозиторий лежит не в `/home/malkavlib/auto-homelib`, поправьте `WorkingDirectory` в юните:
+
+```bash
+sudo nano /etc/systemd/system/homelib.service
+sudo systemctl daemon-reload
+sudo systemctl restart homelib.service
+```
+
+**Важно: HDD должны монтироваться при загрузке через `/etc/fstab`.** Если они монтируются вручную скриптом, после перезагрузки юнит остановится на проверке `mountpoint`, и контейнеры не увидят данные. Пример:
+
+```bash
+sudo blkid /dev/sdb1 /dev/sdc1
+```
+
+Добавить в `/etc/fstab` (UUID и файловую систему подставьте свои):
+
+```fstab
+UUID=xxxx-xxxx  /mnt/hdd1  ext4  defaults,nofail  0  2
+UUID=yyyy-yyyy  /mnt/hdd2  ext4  defaults,nofail  0  2
+```
+
+```bash
+sudo systemctl daemon-reload
+sudo mount -a
+mountpoint /mnt/hdd1 && mountpoint /mnt/hdd2
+```
+
+Отключить автозапуск:
+
+```bash
+sudo systemctl disable homelib.service
+```
+
 ---
 
 ## 💾 Резервное копирование
@@ -849,6 +907,7 @@ nano .env    # SERVER_IP и FILEBROWSER_PASSWORD
 
 ## 📝 Changelog (значимые изменения)
 
+- **v3.5** — Автозапуск стека при загрузке: `homelib.service`, проверка mountpoint HDD, старт Kiwix/Immich
 - **v3.4** — Keenetic-тема стала тёмной; мониторинг CPU/GPU/RAM/LOAD и заполненности дисков на дашборде
 - **v3.4** — `hardware-api` отдаёт GPU (`nvidia-smi`) и диски; `scripts/hardware-api.py` + systemd unit
 - **v3.4** — Опциональный стек Immich для фотографий (`docker-compose.photos.yml`, `PHOTOS.md`)
@@ -880,4 +939,4 @@ nano .env    # SERVER_IP и FILEBROWSER_PASSWORD
 
 **Автор:** [@ignatyevnik](https://github.com/ignatyevnik)  
 **Обновлено:** декабрь 2026  
-**Версия:** v3.4
+**Версия:** v3.5

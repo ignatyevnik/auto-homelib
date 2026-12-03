@@ -31,6 +31,18 @@ docker compose up -d --remove-orphans
 docker compose restart tileserver nginx
 ```
 
+### 1a. Включить автозапуск при загрузке
+
+Сначала убедитесь, что HDD монтируются через `/etc/fstab` (иначе юнит специально не даст Docker создать пустые каталоги):
+
+```bash
+mountpoint /mnt/hdd1 && mountpoint /mnt/hdd2
+make boot-enable
+systemctl status homelib.service
+```
+
+Если репозиторий лежит не в `/home/malkavlib/auto-homelib`, поправьте `WorkingDirectory` в `/etc/systemd/system/homelib.service`.
+
 ### 2. Установить новый hardware-api (для GPU/дисков)
 
 ```bash

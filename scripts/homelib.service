@@ -1,0 +1,24 @@
+[Unit]
+Description=HomeLab Docker Compose stack
+Requires=docker.service
+RequiresMountsFor=/mnt/hdd1 /mnt/hdd2
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/home/malkavlib/auto-homelib
+# Не даём Docker создать пустые /mnt/hdd1 и /mnt/hdd2, если диск не смонтирован.
+# Refuse to start if the HDDs are not mounted, so Docker cannot create empty dirs.
+ExecStartPre=/bin/sh -c 'mountpoint -q /mnt/hdd1 && mountpoint -q /mnt/hdd2'
+ExecStart=/usr/bin/docker compose up -d --remove-orphans
+# Кивикс — отдельный контейнер; стартуем, если он существует.
+ExecStartPost=-/usr/bin/docker start homelib-kiwix
+# Опциональный Immich: стартует только если настроен .env.immich.
+ExecStartPost=-/usr/bin/docker compose --env-file .env.immich -f docker-compose.photos.yml up -d
+ExecStop=-/usr/bin/docker compose down
+TimeoutStartSec=0
+
+[Install]
+WantedBy=multi-user.target
