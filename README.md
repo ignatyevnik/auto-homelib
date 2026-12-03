@@ -843,6 +843,7 @@ nano .env    # SERVER_IP и FILEBROWSER_PASSWORD
 
 ## 📝 Changelog (значимые изменения)
 
+- **v3.8** — Блок «Хранилище» перенесён в центральную колонку между системой и статусом сервисов; на планшете/телефоне — под системой
 - **v3.7** — На дашборд добавлена карточка 3D-принтера (Fluidd, `http://192.168.1.88/fluidd/`)
 - **v3.6** — Ollama и Open WebUI убраны из стека для снижения нагрузки; данные на `/mnt/hdd2/docker/{ollama,webui}` не удалены
 - **v3.5** — Автозапуск стека при загрузке: `homelib.service`, проверка mountpoint HDD, старт Kiwix/Immich
@@ -877,4 +878,4 @@ nano .env    # SERVER_IP и FILEBROWSER_PASSWORD
 
 **Автор:** [@ignatyevnik](https://github.com/ignatyevnik)  
 **Обновлено:** декабрь 2026  
-**Версия:** v3.7
+**Версия:** v3.8

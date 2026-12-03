@@ -380,7 +380,7 @@ h1 {
 /* ==================== LAYOUT / СЕТКА ==================== */
 .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: clamp(12px, 2vw, 20px);
     margin-bottom: clamp(14px, 2.4vw, 20px);
 }
@@ -515,7 +515,7 @@ h1 {
 
 /* ==================== STORAGE / ДИСКИ ==================== */
 .storage-card {
-    grid-column: 1 / -1;
+    min-width: 0;
 }
 
 .disk-grid {
@@ -814,6 +814,11 @@ h1 {
     .services-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
+@media (max-width: 1100px) {
+    .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .status-card { grid-column: 1 / -1; }
+}
+
 @media (max-width: 900px) {
     .header {
         flex-direction: column;
@@ -860,6 +865,8 @@ h1 {
     .services-grid {
         grid-template-columns: 1fr;
     }
+
+    .status-card { grid-column: auto; }
 
     .map-header { padding: 10px 12px; }
     .map-header .card-title { flex-basis: 100%; }
@@ -931,7 +938,7 @@ h1 {
         
         <div class="grid">
             <!-- Система -->
-            <div class="card">
+            <div class="card system-card">
                 <div class="card-title">
                     <span class="chaos-star">⚙</span> 
                     <span data-i18n="system">СИСТЕМА</span>
@@ -995,9 +1002,20 @@ h1 {
                     </div>
                 </div>
             </div>
-            
+
+            <!-- Диски: центральная колонка между системой и сервисами -->
+            <div class="card storage-card">
+                <div class="card-title">
+                    <span class="chaos-star">💽</span>
+                    <span data-i18n="storage">ХРАНИЛИЩЕ</span>
+                </div>
+                <div id="disks-container" class="disk-grid">
+                    <div class="disk-empty">—</div>
+                </div>
+            </div>
+
             <!-- Статус сервисов -->
-            <div class="card">
+            <div class="card status-card">
                 <div class="card-title">
                     <span class="chaos-star">☠</span>
                     <span data-i18n="status">СТАТУС СЕРВИСОВ</span>
@@ -1014,17 +1032,6 @@ h1 {
                 </div>
                 <div style="margin-top: 20px;">
                     <a href="/monitor/" class="monitor-link">→ <span data-i18n="fullMonitor">РИТУАЛ МОНИТОРИНГА</span></a>
-                </div>
-            </div>
-
-            <!-- Диски -->
-            <div class="card storage-card">
-                <div class="card-title">
-                    <span class="chaos-star">💽</span>
-                    <span data-i18n="storage">ХРАНИЛИЩЕ</span>
-                </div>
-                <div id="disks-container" class="disk-grid">
-                    <div class="disk-empty">—</div>
                 </div>
             </div>
         </div>
