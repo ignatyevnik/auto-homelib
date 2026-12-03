@@ -20,10 +20,10 @@
 
 Стек использует две точки:
 
-- **Оригиналы:** `/mnt/hdd1/docker/photos` — большой каталог, его нужно бэкапить.
-- **База Postgres:** `/mnt/hdd2/docker/immich/postgres` — тоже бэкапить, но она меньше.
+- **Оригиналы:** `/mnt/hdd2/docker/photos` — большой каталог на HDD2, его нужно бэкапить.
+- **База Postgres:** `/mnt/hdd2/docker/immich/postgres` — тоже на HDD2, но она меньше.
 
-Если фотографий много, лучше выделить отдельный диск, а не делить HDD1 с книгами и музыкой.
+HDD2 выбран как более свободный диск. Держите бэкап на **другом** физическом диске (например, HDD1), а не рядом с оригиналами.
 
 ## Установка
 
@@ -31,8 +31,8 @@
 cd ~/auto-homelib
 
 # 1. Создать каталоги
-sudo mkdir -p /mnt/hdd1/docker/photos /mnt/hdd2/docker/immich/postgres
-sudo chown -R 1000:1000 /mnt/hdd1/docker/photos /mnt/hdd2/docker/immich
+sudo mkdir -p /mnt/hdd2/docker/photos /mnt/hdd2/docker/immich/postgres
+sudo chown -R 1000:1000 /mnt/hdd2/docker/photos /mnt/hdd2/docker/immich
 
 # 2. Настроить окружение
 cp .env.immich.example .env.immich
@@ -67,13 +67,15 @@ docker compose --env-file .env.immich -f docker-compose.photos.yml down -v
 Минимум:
 
 ```bash
-# Оригиналы
-sudo tar -czf /mnt/hdd2/backup/photos-$(date +%Y%m%d).tar.gz \
-  -C /mnt/hdd1/docker photos
+sudo mkdir -p /mnt/hdd1/backup
+
+# Оригиналы — на другой диск
+sudo tar -czf /mnt/hdd1/backup/photos-$(date +%Y%m%d).tar.gz \
+  -C /mnt/hdd2/docker photos
 
 # База Immich (логический дамп)
 docker exec homelib-immich-postgres \
-  pg_dump -U immich immich > /mnt/hdd2/backup/immich-$(date +%Y%m%d).sql
+  pg_dump -U immich immich > /mnt/hdd1/backup/immich-$(date +%Y%m%d).sql
 ```
 
 Лучше хранить бэкап на **другом** физическом диске, а не на том же HDD, где лежат оригиналы.

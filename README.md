@@ -62,8 +62,8 @@ cp .env.example .env
 nano .env
 
 # 3. Каталоги на дисках (если ещё не созданы)
-sudo mkdir -p /mnt/hdd1/docker/{books,kiwix,music,downloads,photos}
-sudo mkdir -p /mnt/hdd2/docker/{trilium,filebrowser,maps,pmtiles}
+sudo mkdir -p /mnt/hdd1/docker/{books,kiwix,music,downloads}
+sudo mkdir -p /mnt/hdd2/docker/{trilium,filebrowser,maps,pmtiles,photos}
 sudo chown -R 1000:1000 /mnt/hdd1/docker /mnt/hdd2/docker
 
 # 4. Запуск
@@ -94,8 +94,8 @@ make boot-enable      # автозапуск при загрузке
 | CPU | 2 ядра, x86_64 | 4+ ядра |
 | RAM | 8 ГБ | 16 ГБ + swap |
 | Системный диск | 120 ГБ | 240 ГБ SSD |
-| HDD1 | 100 ГБ | 250+ ГБ: книги, ZIM, музыка, фото |
-| HDD2 | 100 ГБ | 250+ ГБ: карты, БД, Trilium, FileBrowser |
+| HDD1 | 100 ГБ | 250+ ГБ: книги, ZIM, музыка |
+| HDD2 | 100 ГБ | 250+ ГБ: карты, БД, Trilium, FileBrowser, фото |
 | GPU | не требуется | для мониторинга `nvidia-smi` |
 | ОС | Ubuntu 22.04/24.04 | Ubuntu 24.04 Server |
 
@@ -136,14 +136,14 @@ HDD1 (/mnt/hdd1/docker)
 ├── books/        # Calibre-Web
 ├── kiwix/        # ZIM + library.xml
 ├── music/        # Navidrome
-├── downloads/    # временные загрузки
-└── photos/       # оригиналы Immich (если включён)
+└── downloads/    # временные загрузки
 
 HDD2 (/mnt/hdd2/docker)
 ├── maps/         # конфиги и дополнительные файлы карт
 ├── pmtiles/      # .mbtiles / .pmtiles
 ├── trilium/      # заметки
 ├── filebrowser/  # база файлового менеджера
+├── photos/       # оригиналы Immich (если включён)
 └── immich/       # Postgres Immich (если включён)
 
 SSD
@@ -203,8 +203,8 @@ mountpoint /mnt/hdd1 && mountpoint /mnt/hdd2
 ### 4. Каталоги
 
 ```bash
-sudo mkdir -p /mnt/hdd1/docker/{books,kiwix,music,downloads,photos}
-sudo mkdir -p /mnt/hdd2/docker/{trilium,filebrowser,maps,pmtiles}
+sudo mkdir -p /mnt/hdd1/docker/{books,kiwix,music,downloads}
+sudo mkdir -p /mnt/hdd2/docker/{trilium,filebrowser,maps,pmtiles,photos}
 sudo chown -R 1000:1000 /mnt/hdd1/docker /mnt/hdd2/docker
 ```
 
@@ -436,13 +436,13 @@ Immich не входит в основной стек и не запускает
 cp .env.immich.example .env.immich
 nano .env.immich
 
-sudo mkdir -p /mnt/hdd1/docker/photos /mnt/hdd2/docker/immich/postgres
-sudo chown -R 1000:1000 /mnt/hdd1/docker/photos /mnt/hdd2/docker/immich
+sudo mkdir -p /mnt/hdd2/docker/photos /mnt/hdd2/docker/immich/postgres
+sudo chown -R 1000:1000 /mnt/hdd2/docker/photos /mnt/hdd2/docker/immich
 
 make photos-up
 ```
 
-- оригиналы: `/mnt/hdd1/docker/photos`;
+- оригиналы: `/mnt/hdd2/docker/photos`;
 - база: `/mnt/hdd2/docker/immich/postgres`;
 - доступ: `http://IP:2283/`.
 

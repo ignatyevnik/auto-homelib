@@ -20,7 +20,7 @@ services:
     image: ghcr.io/immich-app/immich-server:${IMMICH_VERSION:-release}
     container_name: homelib-immich
     volumes:
-      # Originals / оригиналы фотографий (HDD1)
+      # Originals / оригиналы фотографий (HDD2)
       - ${UPLOAD_LOCATION}:/data
       - /etc/localtime:/etc/localtime:ro
     env_file:

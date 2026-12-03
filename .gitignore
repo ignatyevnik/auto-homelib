@@ -46,6 +46,7 @@ webui/
 *.bak
 *.old
 *.orig
+*.bundle
 Screenshot*.png
 .map-failure*.png
 
