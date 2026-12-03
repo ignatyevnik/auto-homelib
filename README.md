@@ -55,8 +55,7 @@ Most of the files contain tips or what is it about.
 
 | Сервис | Назначение | Порт | Логин/Пароль |
 |--------|-----------|------|--------------|
-| **Nginx + Dashboard** | Веб-портал и реверс-прокси | **24** | `admin / homelib2024` |
-| **Kanboard** | Канбан-доска задач | 8081 | `admin / admin` |
+| **Nginx + Dashboard** | Веб-портал и реверс-прокси | **24** | — |
 | **FileBrowser** | Файловый менеджер | 8082 | `admin / homelib2024` |
 | **Calibre-Web** | Электронная библиотека | 8083 | `admin / admin123` |
 | **Kiwix** | Офлайн-энциклопедия (Wikipedia) | 8084 | — |
@@ -67,6 +66,8 @@ Most of the files contain tips or what is it about.
 | **Open WebUI** | Веб-интерфейс для локального ИИ | 8091 | первый юзер = админ |
 | **Glances** | Системный мониторинг | 61208 | — |
 | **Ollama** | Локальный ИИ (API) | 11434 | — |
+
+**Пароль требуется только для FileBrowser** (у него собственный вход). Остальные сервисы открыты в локальной сети.
 
 ---
 
@@ -100,6 +101,10 @@ sudo usermod -aG docker homelab
 ```bash
 git clone https://github.com/ignatyevnik/auto-homelib.git
 cd auto-homelib
+
+# Локальные переменные (IP, пути). Файл .env не хранится в Git.
+cp .env.example .env
+nano .env
 ```
 
 ### 4. Монтирование дисков
@@ -123,31 +128,37 @@ sudo mkdir -p /mnt/hdd1/docker/{books,kiwix,music,downloads}
 sudo chown -R 1000:1000 /mnt/hdd1/docker
 
 # Данные на HDD2
-sudo mkdir -p /mnt/hdd2/docker/{trilium,kanboard,filebrowser,maps,pmtiles,ollama,webui}
+sudo mkdir -p /mnt/hdd2/docker/{trilium,filebrowser,maps,pmtiles,ollama,webui}
 sudo chown -R 1000:1000 /mnt/hdd2/docker
 
 # Локальные конфиги
-mkdir -p ./nginx ./kanboard ./tileserver ./scripts ./calibre-web/config ./navidrome/data ./mcp
+mkdir -p ./nginx ./tileserver ./scripts ./calibre-web/config ./navidrome/data
 ```
 
-### 6. Создание `.htpasswd` для Nginx
+### 6. Настройка доступа
+
+Отдельный `.htpasswd` для nginx больше не нужен: авторизация осталась только у FileBrowser, у которого есть собственный вход.
 
 ```bash
-docker run --rm httpd:alpine htpasswd -nbB admin 'homelib2024' > nginx/.htpasswd
-chmod 644 nginx/.htpasswd
+# Логин/пароль FileBrowser задаются в .env
+nano .env
+# FILEBROWSER_USER=admin
+# FILEBROWSER_PASSWORD=ваш_пароль
 ```
+
+FileBrowser доступен и напрямую на `:8082`, и через nginx по `/files/` — в обоих случаях он показывает свою форму входа.
 
 ### 7. Настройка IP-адреса
 
-**Важно:** замените `192.168.1.94` на IP вашего сервера во всех конфигах.
+IP нужен только для удобства (`make status`, подсказки), в конфигах nginx и дашборда он больше не захардкожен: дашборд строит ссылки от того адреса, по которому вы его открыли.
 
 ```bash
 # Узнать текущий IP
 ip addr show | grep "inet " | grep -v 127.0.0.1
 
-# Заменить в конфигах (укажите ваш IP)
-NEW_IP="192.168.1.94"
-grep -rl "192.168.1.94" . 2>/dev/null | xargs sed -i "s/192.168.1.94/$NEW_IP/g"
+# Указать в .env
+nano .env
+# SERVER_IP=192.168.1.46
 ```
 
 ### 8. Запуск всех сервисов
@@ -261,7 +272,7 @@ curl -I http://localhost:8084/
 curl http://localhost:8089/api/hardware
 ```
 
-Откройте в браузере: **`http://192.168.1.94:24/`**
+Откройте в браузере: **`http://192.168.1.46:24/`**
 
 ---
 
@@ -295,10 +306,50 @@ git stash
 git pull
 git stash pop
 
-# Перезапустить
-docker compose up -d
+# Перезапустить (--remove-orphans уберёт контейнеры удалённых сервисов)
+docker compose up -d --remove-orphans
 docker exec homelib-nginx nginx -t && docker exec homelib-nginx nginx -s reload
 ```
+
+### Обновление с v3.1 до v3.2 (важно: диски и Kanboard)
+
+В v3.2 удалён Kanboard и внешний basic-auth. Данные на дисках при этом не удаляются.
+
+```bash
+cd ~/auto-homelib
+
+# 1. Бэкап конфигов и маленьких БД (на всякий случай)
+tar -czf ~/homelab-pre-v32-$(date +%Y%m%d).tar.gz \
+  nginx tileserver docker-compose.yml .env
+
+# 2. Остановить Kanboard и сохранить его данные (каталог не удаляем)
+docker stop homelib-kanboard 2>/dev/null || true
+sudo tar -czf ~/kanboard-backup-$(date +%Y%m%d).tar.gz -C /mnt/hdd2/docker kanboard
+ls -la /mnt/hdd2/docker/kanboard /mnt/hdd2/docker/maps /mnt/hdd2/docker/pmtiles
+
+# 3. Если в /mnt/hdd2/docker/maps были свои config.json/styles —
+#    они остаются на месте, но TileServer теперь читает ./tileserver/.
+#    Перенесите ручные правки в ./tileserver/ или сделайте копию:
+sudo cp -a /mnt/hdd2/docker/maps/config.json /mnt/hdd2/docker/maps/config.json.bak 2>/dev/null || true
+sudo cp -a /mnt/hdd2/docker/maps/styles /mnt/hdd2/docker/maps/styles.bak 2>/dev/null || true
+
+# 4. Поднять стек и убрать осиротевший контейнер Kanboard
+docker compose up -d --remove-orphans
+# конфиг/стиль карт подхватятся после перезапуска контейнера
+docker compose restart tileserver nginx
+
+# 5. Проверить, что данные на месте и карты живы
+docker compose ps
+ls -la /mnt/hdd2/docker/kanboard
+bash scripts/maps-doctor.sh
+```
+
+Важно:
+
+- **Не выполняйте** `docker compose down -v`: это не нужно и может удалить именованные тома.
+- `/mnt/hdd2/docker/kanboard` остаётся нетронутым. Когда доска точно не понадобится — удалите каталог вручную после бэкапа.
+- Пароль теперь только у FileBrowser. Если вы меняли пароль в `.env`, это влияет на создание новой базы; у существующей базы пароль меняется в UI FileBrowser.
+- Карты: большие архивы остаются на HDD2 (`/mnt/hdd2/docker/pmtiles`), конфиг и стиль читаются из репозитория (системный диск) и монтируются в `/config`, поэтому данные HDD2 не перезаписываются.
 
 ### Обновить систему (Ubuntu)
 
@@ -315,7 +366,7 @@ sudo apt autoremove -y
 
 **Способ 1: Веб-интерфейс (рекомендуется)**
 
-1. Откройте `http://192.168.1.94:8083/`
+1. Откройте `http://192.168.1.46:8083/`
 2. Войдите: `admin / admin123`
 3. **Admin → Feature Configuration** → включить **«Enable Uploading»**
 4. На главной странице — кнопка **Upload** → загрузить DJVU/FB2/EPUB/PDF
@@ -391,67 +442,37 @@ docker restart homelib-music
 
 ### 🗺️ Карты для TileServer
 
-**Вариант A: Готовый MBTiles**
+Полный разбор — в отдельном документе: **[MAPS.md](MAPS.md)**. Там причины прошлой неудачи, диагностика, MBTiles и PMTiles, шрифты и частые ошибки.
+
+Короткая версия:
 
 ```bash
-# Положить файл в /mnt/hdd2/docker/pmtiles/
-cp /путь/к/картам/*.mbtiles /mnt/hdd2/docker/pmtiles/
-sudo chown 1000:1000 /mnt/hdd2/docker/pmtiles/*.mbtiles
+# 1. Положить архив карты (имя должно совпадать с tileserver/config.json)
+sudo mv northwestern.mbtiles /mnt/hdd2/docker/pmtiles/
+sudo chown 1000:1000 /mnt/hdd2/docker/pmtiles/northwestern.mbtiles
 
-# Проверить валидность (должен быть SQLite)
-head -c 16 /mnt/hdd2/docker/pmtiles/ваш_файл.mbtiles | xxd
-# Ожидается: 5351 4c69 7465 2066 6f72 6d61 7420 3300 (SQLite format 3)
+# 2. Конфиг и стиль уже в репозитории:
+#    tileserver/config.json
+#    tileserver/styles/northwestern/style.json
 
-# Обновить config.json
-nano /mnt/hdd2/docker/maps/config.json
-```
-
-Пример `config.json`:
-```json
-{
-  "options": {
-    "paths": {
-      "root": "/data",
-      "mbtiles": "/data/mbtiles",
-      "styles": "/data"
-    }
-  },
-  "styles": {
-    "northwestern": {
-      "style": "style.json"
-    }
-  },
-  "data": {
-    "northwestern": {
-      "mbtiles": "ваш_файл.mbtiles"
-    }
-  }
-}
-```
-
-```bash
-# Перезапустить
+# 3. Перезапустить
+docker compose up -d tileserver nginx
 docker compose restart tileserver
+
+# 4. Проверить
+bash scripts/maps-doctor.sh
+curl -sI http://127.0.0.1:24/maps/styles/northwestern/style.json
 ```
 
-**Вариант B: Сгенерировать из OSM PBF**
+Что важно знать:
 
-```bash
-# Скачать данные
-cd /mnt/hdd2/docker/maps
-wget https://download.geofabrik.de/russia/northwestern-fed-district-latest.osm.pbf
-
-# Конвертировать (требует 4+ GB RAM, 30-60 мин)
-docker run -it --rm \
-  -v $(pwd):/data \
-  ghcr.io/systemed/tilemaker:master \
-  --input /data/northwestern-fed-district-latest.osm.pbf \
-  --output /data/northwestern.mbtiles \
-  --store /data/temp
-```
+- `tileserver/config.json` **монтируется** в контейнер как `/config/config.json` (раньше он вообще не монтировался — из-за этого карта не работала).
+- `.mbtiles` / `.pmtiles` лежат в `/mnt/hdd2/docker/pmtiles/` и видны контейнеру как `/data/mbtiles/`.
+- TileServer-GL 5 умеет и MBTiles, и PMTiles. Для PMTiles достаточно заменить в конфиге `mbtiles` на `pmtiles` — см. MAPS.md.
+- Подписи работают офлайн: шрифты `Noto Sans Regular` берутся из образа, скачивать ничего не нужно.
 
 **Где брать карты:**
-- `https://download.geofabrik.de/russia/` — OSM PBF по регионам
+- `https://download.geofabrik.de/russia/` — OSM PBF по регионам (собрать через tilemaker)
 - `https://maps.protomaps.com/builds/` — готовые PMTiles
 - `https://data.maptiler.com/` — MBTiles (платно)
 
@@ -539,10 +560,10 @@ docker exec homelib-ollama nvidia-smi
 
 ### Использование
 
-**Веб-интерфейс:** `http://192.168.1.94:8091/`  
+**Веб-интерфейс:** `http://192.168.1.46:8091/`  
 **API:**
 ```bash
-curl http://192.168.1.94:11434/api/generate -d '{
+curl http://192.168.1.46:11434/api/generate -d '{
   "model": "qwen2.5:3b",
   "prompt": "Привет!",
   "stream": false
@@ -553,28 +574,22 @@ curl http://192.168.1.94:11434/api/generate -d '{
 
 ## 📝 Работа с сервисами
 
-### Kanboard (задачи)
-
-- Создать проект → доски → колонки → задачи
-- API: `http://192.168.1.94:8081/jsonrpc.php`
-- Экспорт: **Project Settings → Export**
-
 ### Trilium (заметки)
 
 - Иерархия: дневник, проекты, ссылки
-- Прокси: `http://192.168.1.94:24/notes/`
+- Прокси: `http://192.168.1.46:24/notes/`
 - Импорт/экспорт: **Settings → Backup**
 
 ### FileBrowser (файлы)
 
 - Два корня: `/srv/hdd1` и `/srv/hdd2`
 - Загрузка, скачивание, редактирование
-- Прямой доступ: `http://192.168.1.94:8082/`
+- Прямой доступ: `http://192.168.1.46:8082/`
 
 ### CyberChef (данные)
 
 - 300+ операций: Base64, Hex, JSON, AES, Gzip
-- Прямой доступ: `http://192.168.1.94:8087/`
+- Прямой доступ: `http://192.168.1.46:8087/`
 
 ---
 
@@ -617,7 +632,6 @@ docker exec homelib-nginx nginx -s reload
 cd ~
 tar -czf homelab-config-$(date +%Y%m%d).tar.gz \
   auto-homelib/nginx \
-  auto-homelib/kanboard \
   auto-homelib/tileserver \
   auto-homelib/docker-compose.yml \
   auto-homelib/.env \
@@ -633,7 +647,7 @@ sudo tar -czf hdd1-backup-$(date +%Y%m%d).tar.gz -C /mnt/hdd1/docker \
 
 # HDD2 (карты, БД, модели ИИ)
 sudo tar -czf hdd2-backup-$(date +%Y%m%d).tar.gz -C /mnt/hdd2/docker \
-  trilium kanboard filebrowser maps
+  trilium filebrowser maps
 ```
 
 ### Восстановление
@@ -655,7 +669,7 @@ docker compose up -d
 
 ```bash
 sudo tee /etc/cron.d/homelab-backup > /dev/null << 'EOF'
-0 3 * * 0 malkavlib cd /home/malkavlib && tar -czf /mnt/hdd2/backup/homelab-config-$(date +\%Y\%m\%d).tar.gz auto-homelib/nginx auto-homelib/kanboard auto-homelib/tileserver auto-homelib/docker-compose.yml
+0 3 * * 0 malkavlib cd /home/malkavlib && tar -czf /mnt/hdd2/backup/homelab-config-$(date +\%Y\%m\%d).tar.gz auto-homelib/nginx auto-homelib/tileserver auto-homelib/docker-compose.yml
 EOF
 ```
 
@@ -666,7 +680,7 @@ EOF
 ### Проверка портов
 
 ```bash
-sudo ss -tlnp | grep -E ':(24|8081|8082|8083|8084|8085|8087|8089|8090|8091|61208|11434)'
+sudo ss -tlnp | grep -E ':(24|8082|8083|8084|8085|8087|8089|8090|8091|61208|11434)'
 ```
 
 ### Проверка Docker-сети
@@ -678,7 +692,7 @@ docker network inspect homelib-net | grep -E "Name|IPv4Address"
 ### Проверка доступа к сервисам
 
 ```bash
-for port in 24 8081 8082 8083 8084 8085 8087 8089 8090 8091 61208; do
+for port in 24 8082 8083 8084 8085 8087 8089 8090 8091 61208; do
   echo -n "Port $port: "
   curl -s -o /dev/null -w "%{http_code}\n" --max-time 2 http://localhost:$port/ 2>/dev/null || echo "FAIL"
 done
@@ -688,15 +702,19 @@ done
 
 | Симптом | Причина | Решение |
 |---------|---------|---------|
-| `403 Forbidden` при входе | Неверный `.htpasswd` | Пересоздать: `docker run --rm httpd:alpine htpasswd -nbB admin 'homelib2024' > nginx/.htpasswd` |
+| FileBrowser требует вход | Это единственный сервис с паролем | Логин/пароль задаются в `.env` (`FILEBROWSER_USER` / `FILEBROWSER_PASSWORD`) |
 | `SSL received a record that exceeded...` | Браузер форсирует HTTPS | Ввести явно `http://IP:24/` или очистить HSTS в браузере |
-| `Kanboard 404 на JS/CSS` | `KANBOARD_URL` содержит `/tasks/` | Указать `http://IP:8081/` без `/tasks` |
 | `TileServer //_root` ошибка | Комментарии `//` в JSON | Убрать комментарии из `config.json` |
 | `Ollama unknown runtime: nvidia` | NVIDIA Toolkit не настроен | `sudo nvidia-ctk runtime configure --runtime=docker` + `systemctl restart docker` |
 | `Driver/library version mismatch` | Драйвер обновлён, модуль старый | **Перезагрузить сервер** (`sudo reboot`) |
 | `Nginx host not found in upstream` | Контейнер не запущен или не в сети | `docker compose up -d` |
 | `location directive not allowed here` | Секция `location` вне блока `server` | Проверить скобки в `nginx.conf` |
-| `maplibre-gl.js 401/404` | Файл не в volume или требует авторизацию | Положить в `nginx/` + `auth_basic off` |
+| `maplibre-gl.js 404` | Файл не смонтирован в `/usr/share/nginx/html/libs/` | Проверить `./nginx/libs:/usr/share/nginx/html/libs:ro` в compose и `curl -I /libs/maplibre/maplibre-gl.js` |
+| Карта пустая, в консоли 404 на `style.json` | Нет стиля или неверный id | `curl -s http://127.0.0.1:24/maps/styles.json`; сверить `config.styles` |
+| Карта пустая, 404 на `/data/...` или `/fonts/...` | nginx не проксирует корневые пути TileServer | Обновить `nginx.conf` (location `/data/`, `/fonts/`, `/styles/`) и перезапустить nginx |
+| `Serving raw data only` в логах TileServer | Нет подходящего стиля для этих тайлов | Свой `style.json` + запись в `config.styles`; см. MAPS.md |
+| `Downloading sample data` в логах TileServer | TileServer не нашёл файл карты | Файл в `/mnt/hdd2/docker/pmtiles/`, имя совпадает с `config.data` |
+| Нет подписей на карте | Не найдены глифы шрифта | Проверить `curl /fonts/Noto%20Sans%20Regular/0-255.pbf`; см. MAPS.md |
 | `address already in use` (порт) | Процесс занял порт | `sudo lsof -i :PORT` → `sudo kill -9 PID` |
 | `/tmp заполнен 100%` | Мусор от Docker/системы | `sudo rm -rf /tmp/*` + `systemctl restart docker` |
 | `No space left on device` | Диск заполнен | `docker system prune -af` + очистка логов |
@@ -705,7 +723,6 @@ done
 
 ```bash
 docker logs homelib-nginx --tail 50
-docker logs homelib-kanboard --tail 50
 docker logs homelib-tileserver --tail 50
 docker logs homelib-ollama --tail 50
 docker logs homelib-kiwix --tail 50
@@ -732,12 +749,13 @@ docker run --rm --runtime=nvidia nvidia/cuda:12.0-base nvidia-smi
 docker compose down
 docker rm -f homelib-kiwix 2>/dev/null
 
-# Очистить Docker
+# Очистить неиспользуемые образы/сети (НЕ трогает данные на HDD)
 docker system prune -af
-docker volume prune -f
+# ВНИМАНИЕ: не запускайте docker volume prune -f —
+# это может затронуть именованные тома стека.
 
-# Перезапустить
-docker compose up -d
+# Перезапустить (уберёт осиротевшие контейнеры)
+docker compose up -d --remove-orphans
 
 # Kiwix — отдельно (см. раздел «Быстрый старт», п.9)
 ```
@@ -748,36 +766,70 @@ docker compose up -d
 
 | Сервис | URL |
 |--------|-----|
-| **Дашборд** | `http://192.168.1.94:24/` |
-| **Kanboard** | `http://192.168.1.94:8081/` |
-| **FileBrowser** | `http://192.168.1.94:8082/` |
-| **Calibre-Web** | `http://192.168.1.94:8083/` |
-| **Kiwix** | `http://192.168.1.94:8084/` |
-| **TileServer** | `http://192.168.1.94:8085/` |
-| **CyberChef** | `http://192.168.1.94:8087/` |
-| **Hardware API** | `http://192.168.1.94:8089/api/hardware` |
-| **Navidrome** | `http://192.168.1.94:8090/` |
-| **Open WebUI** | `http://192.168.1.94:8091/` |
-| **Glances** | `http://192.168.1.94:61208/` |
-| **Ollama API** | `http://192.168.1.94:11434/` |
-| **Trilium** | `http://192.168.1.94:24/notes/` |
-| **DevAcademy** | `http://192.168.1.94:24/devacademy/` |
+| **Дашборд** | `http://192.168.1.46:24/` |
+| **FileBrowser** | `http://192.168.1.46:8082/` |
+| **Calibre-Web** | `http://192.168.1.46:8083/` |
+| **Kiwix** | `http://192.168.1.46:8084/` |
+| **TileServer** | `http://192.168.1.46:8085/` |
+| **CyberChef** | `http://192.168.1.46:8087/` |
+| **Hardware API** | `http://192.168.1.46:8089/api/hardware` |
+| **Navidrome** | `http://192.168.1.46:8090/` |
+| **Open WebUI** | `http://192.168.1.46:8091/` |
+| **Glances** | `http://192.168.1.46:61208/` |
+| **Ollama API** | `http://192.168.1.46:11434/` |
+| **Trilium** | `http://192.168.1.46:24/notes/` |
+| **DevAcademy** | `http://192.168.1.46:24/devacademy/` |
+
+### 🎨 Темы дашборда
+
+В шапке дашборда есть три кнопки переключения стиля:
+
+1. **Keenetic** — светлая тема в духе Keenetic/Netcraze: белые карточки, синий акцент, скругления.
+2. **Mechanicus** — Warhammer 40k, Adeptus Mechanicus: тёмный фон, красный/латунный акцент, шестерни и свечение.
+3. **Matrix** — чёрный терминал с зелёным неоном и сканлайнами.
+
+Выбор сохраняется в `localStorage` браузера (`homelab-theme`) и не сбрасывается при перезагрузке. На телефоне тема переключается отдельной строкой из трёх кнопок, шрифты и сетка карточек адаптируются под ширину экрана.
 
 ---
 
 ## 🔑 Учётные данные
 
-| Сервис | Логин | Пароль |
-|--------|-------|--------|
-| Nginx Basic Auth | `admin` | `homelib2024` |
-| Kanboard | `admin` | `admin` |
-| FileBrowser | `admin` | `homelib2024` |
-| Calibre-Web | `admin` | `admin123` |
-| Navidrome | `admin` | `homelib2024` |
-| Trilium | `admin` | `homelib2024` |
-| Open WebUI | *(регистрация)* | *(свой)* |
+| Сервис | Логин | Пароль | Примечание |
+|--------|-------|--------|------------|
+| **FileBrowser** | `admin` | `homelib2024` | Единственный обязательный вход; меняется в `.env` или в UI |
+| Calibre-Web | `admin` | `admin123` | Собственный вход приложения |
+| Navidrome | `admin` | `homelib2024` | Собственный вход приложения |
+| Trilium | `admin` | `homelib2024` | Собственный вход приложения |
+| Open WebUI | *(регистрация)* | *(свой)* | Первый пользователь = админ |
+
+Внешнего basic-auth у nginx больше нет: дашборд, карты, книги, Glances и остальные открыты в локальной сети. Пароль остался только у FileBrowser.
+
+У Calibre-Web, Navidrome, Trilium и Open WebUI остаются их собственные аккаунты — это не nginx, а внутренняя авторизация приложений. При желании она отключается в настройках соответствующего приложения.
 
 **Сменить дефолтные пароли после первого запуска!**
+
+### Безопасность и гигиена репозитория
+
+В репозитории исторически лежали runtime-данные и секреты. Это стоит почистить один раз:
+
+```bash
+# 38 МБ кеша обложек и navidrome.db не должны быть в Git
+git rm -r --cached navidrome/data
+# локальные переменные — тоже не для Git
+git rm --cached .env
+git commit -m "Remove runtime data and local secrets from Git"
+```
+
+После этого `.env` создаётся из примера:
+
+```bash
+cp .env.example .env
+nano .env    # SERVER_IP и FILEBROWSER_PASSWORD
+```
+
+Пароль FileBrowser меняется в его веб-интерфейсе (**Settings → Users**) или через переменные `.env` при первом создании базы.
+
+> Удаление из текущего коммита не стирает секреты из истории Git. Если репозиторий публичный — смените пароли; при необходимости почистите историю `git filter-repo`.
 
 ---
 
@@ -799,6 +851,15 @@ docker compose up -d
 
 ## 📝 Changelog (значимые изменения)
 
+- **v3.3** — Три темы дашборда (Keenetic / Adeptus Mechanicus / Matrix) с переключателем в шапке и сохранением выбора
+- **v3.3** — Адаптивка: нормальные размеры шрифтов и сетки на телефоне, перенос шапки, touch-friendly кнопки, карта высотой от viewport
+- **v3.2** — Убран Kanboard (данные на `/mnt/hdd2/docker/kanboard` не удаляются, сервис просто отключён)
+- **v3.2** — Внешний basic-auth nginx убран; пароль остался только у FileBrowser (свой вход)
+- **v3.2** — Карты: конфиг и стиль монтируются из репозитория, архивы остаются на HDD2 (`/mnt/hdd2/docker/{maps,pmtiles}`)
+- **v3.1** — Починены оффлайн-карты: порт TileServer 8085, стиль и шрифты офлайн, nginx проксирует `/maps/`, `/data/`, `/fonts/`, `/styles/`; добавлены `MAPS.md` и `scripts/maps-doctor.sh`
+- **v3.1** — Дашборд без захардкоженных IP, относительный URL карты, корректный resize при сворачивании, статус загрузки карты
+- **v3.1** — Ротация логов Docker, healthcheck nginx, gzip и кеш статики; убраны дубликаты MapLibre и мёртвый `nginx-pmtiles`
+- **v3.1** — Гигиена репозитория: runtime-данные Navidrome и секреты больше не должны попадать в Git (`.gitignore`, `.env.example`)
 - **v3.0** — Переход на Ubuntu Server, Docker Compose v3, добавлены Ollama/Open WebUI/Navidrome/Hardware API
 - **v3.0** — Дашборд с двумя темами (Default / Warhammer 40k), локализация RU/EN, сворачиваемая карта
 - **v3.0** — Kiwix вынесен из `docker-compose.yml` (запускается отдельно)
@@ -817,5 +878,5 @@ docker compose up -d
 ---
 
 **Автор:** [@ignatyevnik](https://github.com/ignatyevnik)  
-**Обновлено:** ноябрь 2026  
-**Версия:** v3.0
+**Обновлено:** декабрь 2026  
+**Версия:** v3.3

@@ -1,0 +1,54 @@
+# ==== Пароли и секреты ====
+.htpasswd
+.credentials
+.env
+*.key
+*.pem
+nginx/htpasswd.txt
+
+# ==== Данные (не пушим в Git!) ====
+data/
+/mnt/
+*.zim
+*.mbtiles
+*.pmtiles
+*.osm.pbf
+*.mp3
+*.flac
+*.djvu
+*.fb2
+models/
+navidrome/data/
+
+# ==== Docker ====
+docker-compose.override.yml
+**/database.db
+**/db.sqlite
+**/db.sqlite-journal
+
+# ==== Логи и кеш ====
+*.log
+logs/
+cache/
+tmp/
+
+# ==== Конфиги и данные с локальными путями ====
+calibre-web/config/*
+!calibre-web/config/.gitkeep
+trilium/
+ollama/
+webui/
+
+# ==== Резервные копии и локальные эксперименты ====
+*.bak
+*.old
+*.orig
+Screenshot*.png
+.map-failure*.png
+
+# ==== OS/IDE ====
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp

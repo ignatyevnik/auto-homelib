@@ -21,7 +21,4 @@ for dir in /mnt/hdd1/docker /mnt/hdd2/docker; do
     fi
 done
 
-# Права на .htpasswd
-[ -f "./nginx/.htpasswd" ] && chmod 644 ./nginx/.htpasswd
-
 echo -e "${GREEN}✅ Права исправлены${NC}"

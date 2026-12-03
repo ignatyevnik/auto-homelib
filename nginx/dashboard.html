@@ -3,452 +3,871 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>HomeLab • 192.168.1.94</title>
-    <!-- Карты (Локально) -->
-    <link rel="stylesheet" href="/maplibre-gl.css">
-    <script src="/maplibre-gl.js"></script>
+    <meta name="theme-color" content="#eef3f8">
+    <title>HomeLab • Offline Library</title>
+    <script>
+        // Тема применяется до отрисовки, чтобы не было вспышки светлого фона.
+        (function () {
+            var theme = 'keenetic';
+            try {
+                var saved = localStorage.getItem('homelab-theme');
+                if (['keenetic', 'mechanicus', 'matrix'].indexOf(saved) !== -1) theme = saved;
+            } catch (e) {}
+            document.documentElement.dataset.theme = theme;
+        })();
+    </script>
+    <!-- Карты (локальная сборка MapLibre, без интернета) -->
+    <link rel="stylesheet" href="/libs/maplibre/maplibre-gl.css">
+    <script src="/libs/maplibre/maplibre-gl.js"></script>
     <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body {
-            font-family: 'Courier New', 'Times New Roman', monospace;
-            background: #080a0f;
-            background-image: 
-                repeating-linear-gradient(0deg, #0a0f0a 0px, #0a0f0a 2px, transparent 2px, transparent 6px),
-                repeating-linear-gradient(90deg, #0a0f0a 0px, #0a0f0a 2px, transparent 2px, transparent 6px),
-                radial-gradient(circle at 30% 40%, #1a2a1a 0%, #080a0f 90%);
-            color: #a0c0a0;
-            padding: 20px;
-            min-height: 100vh;
-            animation: warpStorm 4s ease-in-out infinite;
-        }
+/* ==================== THEMES / ТЕМЫ ==================== */
+:root {
+    color-scheme: light;
+    --font-body: 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+    --font-display: var(--font-body);
 
-        @keyframes warpStorm {
-            0%, 100% { 
-                background-color: #080a0f;
-                box-shadow: 
-                    inset 0 0 50px rgba(26, 58, 26, 0.3),
-                    inset 0 0 100px rgba(0, 0, 0, 0.8);
-            }
-            20% {
-                background-color: #0a150a;
-                box-shadow: 
-                    inset 0 0 80px rgba(42, 100, 42, 0.6),
-                    inset 0 0 150px rgba(0, 0, 0, 0.6);
-            }
-            40% {
-                background-color: #0c1a0c;
-                box-shadow: 
-                    inset 0 0 120px rgba(58, 150, 58, 0.5),
-                    inset 0 0 200px rgba(0, 0, 0, 0.4);
-            }
-            60% {
-                background-color: #0d1a0d;
-                box-shadow: 
-                    inset 0 0 150px rgba(74, 180, 74, 0.4),
-                    inset 0 0 250px rgba(0, 0, 0, 0.3);
-            }
-            80% {
-                background-color: #0a150a;
-                box-shadow: 
-                    inset 0 0 100px rgba(42, 100, 42, 0.6),
-                    inset 0 0 180px rgba(0, 0, 0, 0.5);
-            }
-        }
-        
-        .container { max-width: 1400px; margin: 0 auto; }
-        
-        .header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 24px;
-            padding: 20px 30px;
-            background: #0a0e0a;
-            border: 2px solid #2a4a2a;
-            box-shadow: 
-                0 0 30px rgba(42, 74, 42, 0.4),
-                inset 0 0 40px rgba(0, 0, 0, 0.9);
-            position: relative;
-        }
-        .header::before {
-            content: "⚙☠⚙";
-            position: absolute;
-            top: -12px;
-            left: 50%;
-            transform: translateX(-50%);
-            background: #0a0e0a;
-            padding: 0 15px;
-            color: #3a6a3a;
-            font-size: 16px;
-            letter-spacing: 8px;
-            text-shadow: 0 0 10px #3a6a3a;
-        }
-        h1 {
-            font-size: 1.8rem;
-            font-weight: 700;
-            color: #2a5a2a;
-            text-shadow: 
-                0 0 20px #1a3a1a,
-                2px 2px 0 #0a1a0a;
-            letter-spacing: 3px;
-            text-transform: uppercase;
-            font-family: 'Courier New', monospace;
-            transform: skewX(-5deg);
-            white-space: nowrap;
-        }
-        .header-right {
-            display: flex;
-            align-items: center;
-            gap: 20px;
-        }
-        .lang-switch {
-            display: flex;
-            gap: 3px;
-        }
-        .lang-btn {
-            background: #0a120a;
-            border: 1px solid #2a4a2a;
-            color: #4a7a4a;
-            padding: 8px 16px;
-            font-family: 'Courier New', monospace;
-            font-weight: bold;
-            text-transform: uppercase;
-            letter-spacing: 2px;
-            cursor: pointer;
-            transition: all 0.2s;
-            transform: skewX(-5deg);
-        }
-        .lang-btn:hover {
-            background: #1a2a1a;
-            border-color: #3a7a3a;
-            color: #6aaa6a;
-            box-shadow: 0 0 15px #2a5a2a;
-        }
-        .lang-btn.active {
-            background: #1a3a1a;
-            border-color: #4a9a4a;
-            color: #8aca8a;
-            box-shadow: 0 0 20px #3a7a3a, inset 0 0 10px #1a3a1a;
-        }
-        .server-ip {
-            color: #4a8a4a;
-            font-family: 'Courier New', monospace;
-            font-size: 1.2rem;
-            font-weight: bold;
-            background: #0a120a;
-            padding: 10px 20px;
-            border: 1px solid #2a5a2a;
-            letter-spacing: 3px;
-            box-shadow: inset 0 0 15px #0a0a0a, 0 0 10px #2a4a2a;
-            transform: skewX(-5deg);
-        }
-        
-        .grid {
-            display: grid;
-            grid-template-columns: 1.6fr 1fr;
-            gap: 20px;
-            margin-bottom: 20px;
-        }
-        
-        .services-grid {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 16px;
-            margin-bottom: 20px;
-        }
-        
-        .card {
-            background: #0a0e0a;
-            border: 1px solid #2a4a2a;
-            padding: 20px;
-            box-shadow: 
-                0 0 30px rgba(0, 0, 0, 0.8),
-                inset 0 0 30px rgba(26, 58, 26, 0.1);
-            position: relative;
-        }
-        .card::after {
-            content: "⚙";
-            position: absolute;
-            bottom: 5px;
-            right: 10px;
-            font-size: 20px;
-            color: #2a4a2a;
-            opacity: 0.3;
-            transform: rotate(15deg);
-        }
-        .card-title {
-            font-size: 1.2rem;
-            font-weight: bold;
-            margin-bottom: 18px;
-            color: #4a8a4a;
-            text-transform: uppercase;
-            letter-spacing: 4px;
-            font-family: 'Courier New', monospace;
-            border-bottom: 1px solid #2a4a2a;
-            padding-bottom: 10px;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            transform: skewX(-3deg);
-        }
-        
-        .metric {
-            margin-bottom: 16px;
-        }
-        .metric-header {
-            display: flex;
-            justify-content: space-between;
-            color: #5a8a5a;
-            font-size: 0.85rem;
-            margin-bottom: 6px;
-            text-transform: uppercase;
-            letter-spacing: 2px;
-        }
-        .metric-value {
-            color: #8aba8a;
-            font-weight: bold;
-            font-family: 'Courier New', monospace;
-        }
-        .progress-bar {
-            height: 6px;
-            background: #0a120a;
-            border: 1px solid #1a3a1a;
-            overflow: hidden;
-        }
-        .progress-fill {
-            height: 100%;
-            background: linear-gradient(90deg, #2a5a2a, #4a9a4a, #2a5a2a);
-            transition: width 0.3s;
-        }
-        .progress-fill.warning { background: linear-gradient(90deg, #5a5a2a, #9a9a4a, #5a5a2a); }
-        .progress-fill.critical { background: linear-gradient(90deg, #5a2a2a, #9a4a4a, #5a2a2a); }
-        
-        .sysinfo-row {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 15px 30px;
-            padding: 12px 0;
-            margin-bottom: 12px;
-            border-bottom: 1px solid #1a3a1a;
-        }
-        .sysinfo-item {
-            display: flex;
-            align-items: baseline;
-            gap: 8px;
-            font-size: 0.9rem;
-        }
-        .sysinfo-label { 
-            color: #4a7a4a; 
-            text-transform: uppercase;
-            letter-spacing: 2px;
-        }
-        .sysinfo-value {
-            color: #8aba8a;
-            font-weight: bold;
-            font-family: 'Courier New', monospace;
-        }
-        
-        .services-grid {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 18px;
-            margin-bottom: 20px;
-        }
-        .service-card {
-            background: #0a0e0a;
-            border: 1px solid #2a4a2a;
-            padding: 18px;
-            text-decoration: none;
-            color: #a0c0a0;
-            transition: all 0.25s;
-            display: block;
-            position: relative;
-            box-shadow: 0 4px 0 #0a0f0a;
-        }
-        .service-card:hover {
-            border-color: #4a8a4a;
-            transform: translateY(-3px);
-            background: #0a120a;
-            box-shadow: 
-                0 8px 0 #0a0f0a,
-                0 0 25px rgba(42, 74, 42, 0.4);
-        }
-        .service-card::before {
-            content: "☠";
-            position: absolute;
-            top: 5px;
-            right: 10px;
-            font-size: 12px;
-            color: #2a4a2a;
-            opacity: 0.4;
-        }
-        .service-icon {
-            font-size: 2.2rem;
-            margin-bottom: 12px;
-            filter: drop-shadow(0 0 6px #2a5a2a);
-        }}
-        .service-name {
-            font-weight: bold;
-            font-size: 1.1rem;
-            margin-bottom: 6px;
-            color: #4a8a4a;
-            text-transform: uppercase;
-            letter-spacing: 2px;
-            font-family: 'Courier New', monospace;
-        }
-        .service-port {
-            font-size: 0.8rem;
-            color: #5a8a5a;
-            font-family: 'Courier New', monospace;
-        }
-        .service-note {
-            font-size: 0.7rem;
-            color: #4a6a4a;
-            margin-top: 10px;
-            font-style: italic;
-        }
-        
-        .formats {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 5px;
-            margin-top: 10px;
-        }
-        .format-tag {
-            background: #0a120a;
-            border: 1px solid #2a4a2a;
-            color: #5a8a5a;
-            font-size: 0.6rem;
-            padding: 3px 8px;
-            font-family: 'Courier New', monospace;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-        }
-        
-        .status-row {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            padding: 8px 0;
-        }
-        .status-dot {
-            width: 12px;
-            height: 12px;
-            background: #3a7a3a;
-            border: 1px solid #2a5a2a;
-            box-shadow: 0 0 10px #3a7a3a;
-            flex-shrink: 0;
-            transform: rotate(45deg);
-        }
-        .status-dot.offline { 
-            background: #5a2a2a; 
-            box-shadow: 0 0 10px #5a2a2a;
-        }
-        
-        .footer {
-            text-align: center;
-            margin-top: 30px;
-            padding: 20px;
-            color: #4a6a4a;
-            font-size: 0.8rem;
-            text-transform: uppercase;
-            letter-spacing: 3px;
-            border-top: 1px solid #2a4a2a;
-            font-family: 'Courier New', monospace;
-        }
-        
-        .refresh-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            margin-left: auto;
-            font-size: 0.7rem;
-            color: #5a8a5a;
-        }
-        .refresh-dot {
-            width: 8px;
-            height: 8px;
-            background: #4a8a4a;
-            box-shadow: 0 0 10px #4a8a4a;
-            animation: pulse 2s infinite;
-            transform: rotate(45deg);
-        }
-        @keyframes pulse {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0.3; }
-        }
-        
-        .map-card {
-            grid-column: 1 / -1;
-            padding: 0;
-            overflow: hidden;
-            border: 1px solid #2a4a2a;
-            transition: opacity 0.3s ease;
-        }
-        .map-container {
-            width: 100%;
-            height: 400px;
-        }
-        .map-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 14px 20px;
-            border-bottom: 1px solid #2a4a2a;
-            background: #0a0e0a;
-        }
-        
-        .hardware-detail {
-            font-size: 0.75rem;
-            color: #5a8a5a;
-            margin-top: 6px;
-            line-height: 1.5;
-            font-family: 'Courier New', monospace;
-        }
-        
-        .chaos-star {
-            font-size: 1.5rem;
-            color: #4a8a4a;
-            text-shadow: 0 0 15px #3a7a3a;
-        }
-        
-        @media (max-width: 1000px) {
-            .services-grid { grid-template-columns: repeat(2, 1fr); }
-        }
-        @media (max-width: 800px) {
-            .grid { grid-template-columns: 1fr; }
-            .services-grid { grid-template-columns: repeat(2, 1fr); }
-            .header { flex-direction: column; gap: 15px; }
-            h1 { 
-                font-size: 1.4rem; 
-                letter-spacing: 2px; 
-                white-space: nowrap; 
-            }
-        }
-        @media (max-width: 500px) {
-            .services-grid { grid-template-columns: 1fr; }
-        }
-        @media (max-width: 550px) {
-            h1 { 
-                font-size: 1.1rem; 
-                letter-spacing: 1px; 
-                white-space: nowrap; 
-            }
-            .header { padding: 15px; }
-            .server-ip { font-size: 0.9rem; padding: 5px 10px; }
-        }
+    --bg: #eef3f8;
+    --bg-image:
+        radial-gradient(900px 420px at 88% -10%, #dff1ff 0%, transparent 62%),
+        linear-gradient(180deg, #f8fbfe 0%, #e9f0f7 100%);
+    --text: #1f2a37;
+    --muted: #5b6b7c;
+
+    --accent: #0b74d1;
+    --accent-2: #00a88f;
+    --accent-soft: rgba(11, 116, 209, 0.10);
+    --on-accent: #ffffff;
+
+    --card-bg: #ffffff;
+    --card-border: #dbe4ee;
+    --card-shadow: 0 10px 24px rgba(31, 42, 55, 0.07);
+    --header-bg: #ffffff;
+    --header-border: #dbe4ee;
+    --header-glow: 0 12px 30px rgba(11, 116, 209, 0.08);
+
+    --title: #0b74d1;
+    --title-shadow: none;
+    --title-letter: 0.05em;
+    --skew: 0deg;
+
+    --badge-bg: #f3f7fb;
+    --badge-border: #dbe4ee;
+    --progress-bg: #e8eef6;
+    --progress-fill: linear-gradient(90deg, #0b74d1, #49b8ff);
+    --warning-fill: linear-gradient(90deg, #d99a00, #ffd166);
+    --critical-fill: linear-gradient(90deg, #d64545, #ff7a7a);
+    --ok: #0a9f6e;
+    --danger: #d64545;
+
+    --radius: 14px;
+    --radius-sm: 10px;
+    --bar-radius: 999px;
+    --dot-radius: 50%;
+    --dot-rotate: 0deg;
+
+    --card-deco: "";
+    --card-deco-color: #cfe0f5;
+    --service-deco: "";
+    --header-ornament: "";
+    --map-height: clamp(280px, 52vh, 420px);
+}
+
+:root[data-theme="keenetic"] {
+    color-scheme: light;
+}
+
+:root[data-theme="mechanicus"] {
+    color-scheme: dark;
+    --font-body: Georgia, 'Times New Roman', serif;
+    --font-display: Georgia, 'Times New Roman', serif;
+
+    --bg: #120d0b;
+    --bg-image:
+        radial-gradient(1200px 600px at 20% 0%, rgba(150, 30, 30, 0.28), transparent 55%),
+        repeating-linear-gradient(135deg, rgba(201, 162, 39, 0.035) 0 2px, transparent 2px 12px),
+        linear-gradient(180deg, #140e0c 0%, #0b0807 100%);
+    --text: #e6d7b8;
+    --muted: #b9a37a;
+
+    --accent: #c9a227;
+    --accent-2: #a51f1f;
+    --accent-soft: rgba(201, 162, 39, 0.12);
+    --on-accent: #1a0f0f;
+
+    --card-bg: #1a1110;
+    --card-border: #5b2a24;
+    --card-shadow: 0 0 22px rgba(120, 20, 20, 0.25);
+    --header-bg: #1b1110;
+    --header-border: #7a2e26;
+    --header-glow: 0 0 30px rgba(165, 31, 31, 0.25);
+
+    --title: #d8b45a;
+    --title-shadow: 0 0 18px rgba(201, 162, 39, 0.35);
+    --title-letter: 0.14em;
+    --skew: -3deg;
+
+    --badge-bg: #241514;
+    --badge-border: #6b2d25;
+    --progress-bg: #2a1614;
+    --progress-fill: linear-gradient(90deg, #7a1f1f, #c9a227);
+    --warning-fill: linear-gradient(90deg, #7a5a1f, #d8b45a);
+    --critical-fill: linear-gradient(90deg, #7a1f1f, #d84a4a);
+    --ok: #7fbf5f;
+    --danger: #d84a4a;
+
+    --radius: 4px;
+    --radius-sm: 3px;
+    --bar-radius: 0;
+    --dot-radius: 0;
+    --dot-rotate: 45deg;
+
+    --card-deco: "⚙";
+    --card-deco-color: #5b2a24;
+    --service-deco: "✠";
+    --header-ornament: "⚙ ✠ ⚙";
+}
+
+:root[data-theme="matrix"] {
+    color-scheme: dark;
+    --font-body: 'Courier New', 'Lucida Console', monospace;
+    --font-display: 'Courier New', 'Lucida Console', monospace;
+
+    --bg: #000000;
+    --bg-image:
+        repeating-linear-gradient(0deg, rgba(0, 255, 102, 0.05) 0 1px, transparent 1px 4px),
+        radial-gradient(1000px 500px at 50% -10%, rgba(0, 255, 102, 0.12), transparent 65%),
+        linear-gradient(180deg, #000000 0%, #020a04 100%);
+    --text: #8dff9d;
+    --muted: #3fae58;
+
+    --accent: #00ff66;
+    --accent-2: #00c2ff;
+    --accent-soft: rgba(0, 255, 102, 0.10);
+    --on-accent: #001a00;
+
+    --card-bg: rgba(0, 20, 4, 0.78);
+    --card-border: #0a5a2a;
+    --card-shadow: 0 0 18px rgba(0, 255, 102, 0.12);
+    --header-bg: rgba(0, 14, 3, 0.88);
+    --header-border: #0a5a2a;
+    --header-glow: 0 0 24px rgba(0, 255, 102, 0.18);
+
+    --title: #00ff66;
+    --title-shadow: 0 0 18px rgba(0, 255, 102, 0.45);
+    --title-letter: 0.12em;
+    --skew: 0deg;
+
+    --badge-bg: rgba(0, 25, 6, 0.8);
+    --badge-border: #0a5a2a;
+    --progress-bg: #031a08;
+    --progress-fill: linear-gradient(90deg, #00ff66, #00c2ff);
+    --warning-fill: linear-gradient(90deg, #8a8a00, #d8d84a);
+    --critical-fill: linear-gradient(90deg, #8a1f1f, #ff5a5a);
+    --ok: #00ff66;
+    --danger: #ff4a4a;
+
+    --radius: 0px;
+    --radius-sm: 0px;
+    --bar-radius: 0;
+    --dot-radius: 0;
+    --dot-rotate: 0deg;
+
+    --card-deco: "01";
+    --card-deco-color: #0a5a2a;
+    --service-deco: ">";
+    --header-ornament: "01001101";
+}
+
+/* ==================== BASE / БАЗА ==================== */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html { scroll-behavior: smooth; }
+
+body {
+    font-family: var(--font-body);
+    background-color: var(--bg);
+    background-image: var(--bg-image);
+    background-attachment: fixed;
+    color: var(--text);
+    padding: clamp(10px, 2.4vw, 20px);
+    min-height: 100vh;
+    transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+:root[data-theme="mechanicus"] body {
+    animation: mechanicusPulse 7s ease-in-out infinite;
+}
+
+@keyframes mechanicusPulse {
+    0%, 100% { box-shadow: inset 0 0 120px rgba(120, 20, 20, 0.18); }
+    50%      { box-shadow: inset 0 0 180px rgba(201, 162, 39, 0.10); }
+}
+
+:root[data-theme="matrix"] body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background: repeating-linear-gradient(
+        0deg,
+        rgba(0, 0, 0, 0.25) 0px,
+        rgba(0, 0, 0, 0.25) 1px,
+        transparent 1px,
+        transparent 3px
+    );
+    opacity: 0.35;
+}
+
+.container {
+    position: relative;
+    z-index: 1;
+    max-width: 1400px;
+    margin: 0 auto;
+    width: 100%;
+}
+
+::selection {
+    background: var(--accent);
+    color: var(--on-accent);
+}
+
+/* ==================== HEADER / ШАПКА ==================== */
+.header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px 20px;
+    margin-bottom: clamp(14px, 2.4vw, 24px);
+    padding: clamp(14px, 2.4vw, 22px) clamp(14px, 3vw, 30px);
+    background: var(--header-bg);
+    border: 1px solid var(--header-border);
+    border-radius: var(--radius);
+    box-shadow: var(--header-glow);
+    position: relative;
+}
+
+.header::before {
+    content: var(--header-ornament);
+    position: absolute;
+    top: -12px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--header-bg);
+    padding: 0 15px;
+    color: var(--accent);
+    font-size: 15px;
+    letter-spacing: 8px;
+    text-shadow: var(--title-shadow);
+    white-space: nowrap;
+}
+
+:root[data-theme="keenetic"] .header::before { display: none; }
+
+h1 {
+    flex: 1 1 320px;
+    min-width: 0;
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: clamp(1.05rem, 2.6vw, 1.8rem);
+    line-height: 1.2;
+    font-weight: 700;
+    color: var(--title);
+    text-shadow: var(--title-shadow);
+    letter-spacing: var(--title-letter);
+    text-transform: uppercase;
+    transform: skewX(var(--skew));
+    overflow-wrap: anywhere;
+    hyphens: auto;
+}
+
+.h1-deco {
+    opacity: 0.85;
+}
+
+:root[data-theme="keenetic"] .h1-deco,
+:root[data-theme="matrix"] .h1-deco {
+    display: none;
+}
+
+:root[data-theme="keenetic"] .chaos-star {
+    display: none;
+}
+
+.header-right {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-left: auto;
+    min-width: 0;
+}
+
+.lang-switch,
+.theme-switch {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.lang-btn,
+.theme-btn {
+    min-height: 40px;
+    padding: clamp(6px, 1.3vw, 8px) clamp(9px, 1.8vw, 14px);
+    background: var(--badge-bg);
+    border: 1px solid var(--badge-border);
+    border-radius: var(--radius-sm);
+    color: var(--muted);
+    font-family: var(--font-body);
+    font-size: clamp(0.62rem, 1.2vw, 0.76rem);
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s;
+    transform: skewX(var(--skew));
+    white-space: nowrap;
+}
+
+.lang-btn:hover,
+.theme-btn:hover {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent);
+    box-shadow: 0 0 14px var(--accent-soft);
+}
+
+.lang-btn.active,
+.theme-btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--on-accent);
+    box-shadow: 0 0 16px var(--accent-soft);
+}
+
+.lang-btn:focus-visible,
+.theme-btn:focus-visible,
+.map-toggle:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.server-ip {
+    max-width: 100%;
+    padding: clamp(7px, 1.3vw, 10px) clamp(10px, 2vw, 20px);
+    background: var(--badge-bg);
+    border: 1px solid var(--badge-border);
+    border-radius: var(--radius-sm);
+    color: var(--accent);
+    font-family: var(--font-body);
+    font-size: clamp(0.75rem, 1.5vw, 1.1rem);
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    overflow-wrap: anywhere;
+    transform: skewX(var(--skew));
+}
+
+/* ==================== LAYOUT / СЕТКА ==================== */
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+    gap: clamp(12px, 2vw, 20px);
+    margin-bottom: clamp(14px, 2.4vw, 20px);
+}
+
+.services-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 225px), 1fr));
+    gap: clamp(12px, 2vw, 18px);
+    margin-bottom: clamp(14px, 2.4vw, 20px);
+}
+
+/* ==================== CARDS / КАРТОЧКИ ==================== */
+.card {
+    position: relative;
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius);
+    padding: clamp(14px, 2vw, 20px);
+    box-shadow: var(--card-shadow);
+    overflow: hidden;
+}
+
+.card::after {
+    content: var(--card-deco);
+    position: absolute;
+    right: 10px;
+    bottom: 5px;
+    color: var(--card-deco-color);
+    font-size: 20px;
+    opacity: 0.35;
+    transform: rotate(15deg);
+    pointer-events: none;
+}
+
+.card-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: clamp(12px, 2vw, 18px);
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--card-border);
+    color: var(--accent);
+    font-family: var(--font-display);
+    font-size: clamp(0.9rem, 1.7vw, 1.2rem);
+    font-weight: 700;
+    letter-spacing: var(--title-letter);
+    text-transform: uppercase;
+    transform: skewX(var(--skew));
+}
+
+.chaos-star {
+    color: var(--accent);
+    font-size: clamp(1.15rem, 2.4vw, 1.5rem);
+    text-shadow: var(--title-shadow);
+}
+
+.metric { margin-bottom: 16px; }
+
+.metric-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 10px;
+    margin-bottom: 6px;
+    color: var(--muted);
+    font-size: clamp(0.7rem, 1.3vw, 0.85rem);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.metric-value {
+    color: var(--accent);
+    font-family: var(--font-body);
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.progress-bar {
+    height: 8px;
+    background: var(--progress-bg);
+    border: 1px solid var(--card-border);
+    border-radius: var(--bar-radius);
+    overflow: hidden;
+}
+
+.progress-fill {
+    height: 100%;
+    background: var(--progress-fill);
+    transition: width 0.3s;
+}
+
+.progress-fill.warning { background: var(--warning-fill); }
+.progress-fill.critical { background: var(--critical-fill); }
+
+.sysinfo-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 24px;
+    margin-bottom: 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--card-border);
+}
+
+.sysinfo-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px;
+    font-size: clamp(0.78rem, 1.4vw, 0.9rem);
+}
+
+.sysinfo-label {
+    color: var(--muted);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.sysinfo-value {
+    color: var(--text);
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.hardware-detail {
+    margin-top: 6px;
+    color: var(--muted);
+    font-size: clamp(0.66rem, 1.2vw, 0.75rem);
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+/* ==================== SERVICE CARDS / СЕРВИСЫ ==================== */
+.service-card {
+    position: relative;
+    display: block;
+    padding: clamp(14px, 2vw, 18px);
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--card-shadow);
+    color: var(--text);
+    text-decoration: none;
+    transition: transform 0.25s, border-color 0.25s, background 0.25s, box-shadow 0.25s;
+}
+
+.service-card:hover {
+    transform: translateY(-3px);
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    box-shadow: var(--card-shadow), 0 0 22px var(--accent-soft);
+}
+
+.service-card::before {
+    content: var(--service-deco);
+    position: absolute;
+    top: 6px;
+    right: 10px;
+    color: var(--card-deco-color);
+    font-size: 12px;
+    opacity: 0.5;
+    pointer-events: none;
+}
+
+.service-icon {
+    margin-bottom: 12px;
+    font-size: clamp(1.6rem, 3vw, 2.2rem);
+    filter: drop-shadow(0 0 6px var(--accent-soft));
+}
+
+.service-name {
+    margin-bottom: 6px;
+    color: var(--accent);
+    font-family: var(--font-display);
+    font-size: clamp(0.9rem, 1.8vw, 1.1rem);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    overflow-wrap: anywhere;
+}
+
+.service-port {
+    color: var(--muted);
+    font-size: 0.75rem;
+    letter-spacing: 0.04em;
+}
+
+.service-note {
+    margin-top: 8px;
+    color: var(--muted);
+    font-size: clamp(0.66rem, 1.2vw, 0.72rem);
+    font-style: italic;
+    overflow-wrap: anywhere;
+}
+
+.formats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 10px;
+}
+
+.format-tag {
+    padding: 3px 8px;
+    background: var(--badge-bg);
+    border: 1px solid var(--badge-border);
+    border-radius: calc(var(--radius-sm) / 2);
+    color: var(--muted);
+    font-size: 0.6rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+/* ==================== STATUS / СТАТУС ==================== */
+.status-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 0;
+    font-size: clamp(0.78rem, 1.4vw, 0.9rem);
+    overflow-wrap: anywhere;
+}
+
+.status-dot {
+    width: 11px;
+    height: 11px;
+    flex: 0 0 auto;
+    background: var(--ok);
+    border: 1px solid var(--card-border);
+    border-radius: var(--dot-radius);
+    box-shadow: 0 0 10px var(--ok);
+    transform: rotate(var(--dot-rotate));
+    transition: background 0.2s, box-shadow 0.2s;
+}
+
+.status-dot.offline {
+    background: var(--danger);
+    box-shadow: 0 0 10px var(--danger);
+}
+
+.refresh-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+    color: var(--muted);
+    font-size: 0.68rem;
+    white-space: nowrap;
+}
+
+.refresh-dot {
+    width: 8px;
+    height: 8px;
+    background: var(--accent);
+    border-radius: var(--dot-radius);
+    box-shadow: 0 0 10px var(--accent);
+    animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+}
+
+.monitor-link {
+    display: inline-block;
+    margin-top: 18px;
+    color: var(--accent);
+    font-size: clamp(0.72rem, 1.3vw, 0.85rem);
+    letter-spacing: 0.08em;
+    text-decoration: none;
+    text-transform: uppercase;
+}
+
+.monitor-link:hover { text-decoration: underline; }
+
+/* ==================== MAP / КАРТА ==================== */
+.map-card {
+    grid-column: 1 / -1;
+    padding: 0;
+    overflow: hidden;
+    transition: opacity 0.3s ease;
+}
+
+.map-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding: 12px clamp(12px, 2.4vw, 20px);
+    background: var(--card-bg);
+    border-bottom: 1px solid var(--card-border);
+}
+
+.map-header .card-title {
+    flex: 1 1 240px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    font-size: clamp(0.82rem, 1.5vw, 1.05rem);
+}
+
+.map-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-left: auto;
+}
+
+.map-status {
+    color: var(--muted);
+    font-size: 0.7rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    overflow-wrap: anywhere;
+}
+
+.map-status.error {
+    color: var(--danger);
+}
+
+.map-port {
+    padding: 6px 10px;
+    background: var(--badge-bg);
+    border: 1px solid var(--badge-border);
+    border-radius: var(--radius-sm);
+    color: var(--accent);
+    font-size: 0.75rem;
+}
+
+.map-toggle {
+    min-height: 38px;
+    padding: 6px 12px;
+    background: var(--badge-bg);
+    border: 1px solid var(--badge-border);
+    border-radius: var(--radius-sm);
+    color: var(--accent);
+    font-family: var(--font-body);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background 0.2s, border-color 0.2s, color 0.2s;
+}
+
+.map-toggle:hover {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+}
+
+#map-container {
+    height: var(--map-height);
+    overflow: hidden;
+    transition: height 0.3s ease;
+}
+
+#map {
+    width: 100%;
+    height: 100%;
+}
+
+/* ==================== FOOTER / ПОДВАЛ ==================== */
+.footer {
+    margin-top: clamp(20px, 3vw, 30px);
+    padding: clamp(14px, 2vw, 20px);
+    border-top: 1px solid var(--card-border);
+    color: var(--muted);
+    font-size: clamp(0.62rem, 1.2vw, 0.8rem);
+    letter-spacing: 0.12em;
+    text-align: center;
+    text-transform: uppercase;
+    overflow-wrap: anywhere;
+}
+
+/* ==================== RESPONSIVE / АДАПТИВКА ==================== */
+@media (min-width: 1200px) {
+    .services-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+@media (max-width: 900px) {
+    .header {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    h1 {
+        flex-basis: auto;
+        text-align: center;
+        transform: none;
+    }
+
+    .header-right {
+        width: 100%;
+        justify-content: space-between;
+        margin-left: 0;
+    }
+}
+
+@media (max-width: 700px) {
+    body { background-attachment: scroll; }
+    .header-right { gap: 8px; }
+
+    .lang-switch { order: 1; }
+    .server-ip {
+        order: 2;
+        margin-left: auto;
+        font-size: 0.8rem;
+    }
+    .theme-switch {
+        order: 3;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        width: 100%;
+    }
+
+    .theme-btn {
+        padding: 8px 6px;
+        font-size: 0.62rem;
+        letter-spacing: 0.03em;
+    }
+
+    .grid,
+    .services-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .map-header { padding: 10px 12px; }
+    .map-header .card-title { flex-basis: 100%; }
+    .map-actions {
+        width: 100%;
+        justify-content: space-between;
+    }
+    .map-toggle { flex: 1 1 auto; }
+
+    .footer {
+        font-size: 0.62rem;
+        letter-spacing: 0.06em;
+    }
+}
+
+@media (max-width: 420px) {
+    body { padding: 8px; }
+    .header { padding: 12px; }
+    .card { padding: 13px; }
+
+    h1 {
+        font-size: 0.98rem;
+        letter-spacing: 0.02em;
+    }
+
+    .lang-btn,
+    .theme-btn {
+        padding: 7px 4px;
+        font-size: 0.58rem;
+    }
+
+    .server-ip {
+        padding: 6px 8px;
+        font-size: 0.74rem;
+        letter-spacing: 0.08em;
+    }
+
+    .map-port { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+        transition-duration: 0.001ms !important;
+    }
+}
+
     </style>
 </head>
 <body>
     <div class="container">
         <div class="header">
-            <h1>☠ <span data-i18n="title">STANDARD TEMPLATE CONSTRUCT</span> ☠</h1>
+            <h1><span class="h1-deco" aria-hidden="true">☠</span> <span data-i18n="title">HOMELAB • OFFLINE LIBRARY</span> <span class="h1-deco" aria-hidden="true">☠</span></h1>
             <div class="header-right">
                 <div class="lang-switch">
-                    <button class="lang-btn active" data-lang="ru">RU</button>
-                    <button class="lang-btn" data-lang="en">EN</button>
+                    <button class="lang-btn active" data-lang="ru" type="button">RU</button>
+                    <button class="lang-btn" data-lang="en" type="button">EN</button>
                 </div>
-                <div class="server-ip">192.168.1.46</div>
+                <div class="theme-switch" role="group" aria-label="Тема оформления">
+                    <button class="theme-btn active" data-theme="keenetic" type="button" aria-pressed="true" title="Keenetic / Netcraze">Keenetic</button>
+                    <button class="theme-btn" data-theme="mechanicus" type="button" aria-pressed="false" title="Warhammer 40k: Adeptus Mechanicus">Mechanicus</button>
+                    <button class="theme-btn" data-theme="matrix" type="button" aria-pressed="false" title="Matrix">Matrix</button>
+                </div>
+                <div class="server-ip" id="server-ip">—</div>
             </div>
         </div>
         
@@ -524,41 +943,32 @@
                 </div>
                 <div id="status-container">
                     <div class="status-row"><span class="status-dot" id="status-nginx"></span><span>Nginx (:24)</span></div>
-                    <div class="status-row"><span class="status-dot" id="status-kanboard"></span><span>Kanboard (:8081)</span></div>
                     <div class="status-row"><span class="status-dot" id="status-filebrowser"></span><span>FileBrowser (:8082)</span></div>
                     <div class="status-row"><span class="status-dot" id="status-calibre"></span><span>Calibre-Web (:8083)</span></div>
                     <div class="status-row"><span class="status-dot" id="status-kiwix"></span><span>Kiwix (:8084)</span></div>
-                    <div class="status-row"><span class="status-dot" id="status-tileserver"></span><span>TileServer (:8086)</span></div>
+                    <div class="status-row"><span class="status-dot" id="status-tileserver"></span><span>TileServer (:8085)</span></div>
                     <div class="status-row"><span class="status-dot" id="status-cyberchef"></span><span>CyberChef (:8087)</span></div>
                     <div class="status-row"><span class="status-dot" id="status-trilium"></span><span>Trilium (:24/notes)</span></div>
                     <div class="status-row"><span class="status-dot" id="status-navidrome"></span><span>Navidrome (:8090)</span></div>
                 </div>
                 <div style="margin-top: 20px;">
-                    <a href="/monitor/" style="color: #4a8a4a; text-decoration: none; font-size: 0.9rem; text-transform: uppercase; letter-spacing: 2px;">→ <span data-i18n="fullMonitor">РИТУАЛ МОНИТОРИНГА</span></a>
+                    <a href="/monitor/" class="monitor-link">→ <span data-i18n="fullMonitor">РИТУАЛ МОНИТОРИНГА</span></a>
                 </div>
             </div>
         </div>
         
         <!-- Сервисы -->
         <div class="services-grid">
-            <!-- Kanboard -->
-            <a href="http://192.168.1.46:8081/" class="service-card" target="_blank">
-                <div class="service-icon">📜</div>
-                <div class="service-name">Kanboard</div>
-                <div class="service-port">:8081</div>
-                <div class="service-note">admin / admin</div>
-            </a>
-            
             <!-- FileBrowser -->
-            <a href="http://192.168.1.46:8082/" class="service-card" target="_blank">
+            <a href="#" class="service-card" target="_blank" rel="noopener" data-port="8082">
                 <div class="service-icon">💾</div>
                 <div class="service-name">FileBrowser</div>
                 <div class="service-port">:8082</div>
-                <div class="service-note">admin / homelib2024</div>
+                <div class="service-note">вход по паролю</div>
             </a>
             
             <!-- Calibre-Web -->
-            <a href="http://192.168.1.46:8083/" class="service-card" target="_blank">
+            <a href="#" class="service-card" target="_blank" rel="noopener" data-port="8083">
                 <div class="service-icon">📖</div>
                 <div class="service-name">Calibre-Web</div>
                 <div class="service-port">:8083</div>
@@ -572,7 +982,7 @@
             </a>
             
             <!-- Kiwix -->
-            <a href="http://192.168.1.46:8084/" class="service-card" target="_blank">
+            <a href="#" class="service-card" target="_blank" rel="noopener" data-port="8084">
                 <div class="service-icon">💀</div>
                 <div class="service-name">Kiwix</div>
                 <div class="service-port">:8084</div>
@@ -580,7 +990,7 @@
             </a>
             
             <!-- TileServer -->
-            <a href="http://192.168.1.46:8086/" class="service-card" target="_blank">
+            <a href="#" class="service-card" target="_blank" rel="noopener" data-port="8085">
                 <div class="service-icon">🌌</div>
                 <div class="service-name">TileServer</div>
                 <div class="service-port">:8085</div>
@@ -596,7 +1006,7 @@
             </a>
             
             <!-- CyberChef -->
-            <a href="http://192.168.1.46:8087/" class="service-card" target="_blank">
+            <a href="#" class="service-card" target="_blank" rel="noopener" data-port="8087">
                 <div class="service-icon">⚗️</div>
                 <div class="service-name">CyberChef</div>
                 <div class="service-port">:8087</div>
@@ -609,7 +1019,7 @@
             </a>
             
             <!-- Glances -->
-            <a href="http://192.168.1.46:61208/" class="service-card" target="_blank">
+            <a href="#" class="service-card" target="_blank" rel="noopener" data-port="61208">
                 <div class="service-icon">📡</div>
                 <div class="service-name">Glances</div>
                 <div class="service-port">:61208</div>
@@ -617,7 +1027,7 @@
             </a>
             
             <!-- Navidrome -->
-            <a href="http://192.168.1.46:8090/" class="service-card" target="_blank">
+            <a href="#" class="service-card" target="_blank" rel="noopener" data-port="8090">
                 <div class="service-icon">🎵</div>
                 <div class="service-name">Navidrome</div>
                 <div class="service-port">:8090</div>
@@ -631,7 +1041,7 @@
             </a>
             
             <!-- Open WebUI OLLAMA AI-->
-            <a href="http://192.168.1.46:8091/" class="service-card" target="_blank">
+            <a href="#" class="service-card" target="_blank" rel="noopener" data-port="8091">
                 <div class="service-icon">🤖</div>
                 <div class="service-name">Open WebUI</div>
                 <div class="service-port">:8091</div>
@@ -647,13 +1057,14 @@
         <!-- Карта -->
         <div class="card map-card" id="map-card">
             <div class="map-header">
-                <div class="card-title" style="margin-bottom: 0; border-bottom: none; padding-bottom: 0;">🗺️ <span data-i18n="northwestRegion">Северо-Западный сектор</span></div>
-                <div style="display: flex; align-items: center; gap: 15px;">
-                    <span style="background: #0a120a; color: #4a8a4a; padding: 6px 14px; border: 1px solid #2a4a2a; font-size: 0.8rem; font-family: 'Courier New', monospace;">:8085</span>
-                                        <button id="toggle-map-btn" style="background: #0a120a; border: 1px solid #4a8a4a; color: #4a8a4a; padding: 6px 14px; font-family: 'Courier New', monospace; font-size: 0.8rem; cursor: pointer; text-transform: uppercase; letter-spacing: 2px; transition: all 0.2s;">▲ <span data-i18n="hideMap">СВЕРНУТЬ</span></button>
+                <div class="card-title map-title">🗺️ <span data-i18n="northwestRegion">Северо-Западный сектор</span></div>
+                <div class="map-actions">
+                    <span id="map-status" class="map-status">—</span>
+                    <span class="map-port">:8085</span>
+                    <button id="toggle-map-btn" class="map-toggle" type="button">▲ <span data-i18n="hideMap">СВЕРНУТЬ</span></button>
                 </div>
             </div>
-            <div id="map-container" style="transition: height 0.3s ease; height: 400px; overflow: hidden;">
+            <div id="map-container">
                 <div id="map" class="map-container"></div>
             </div>
         </div>
@@ -667,34 +1078,40 @@
         // ==================== ЛОКАЛИЗАЦИЯ ====================
         const translations = {
             ru: {
-                title: 'СТАНДАРТНЫЕ ШАБЛОННЫЕ КОНСТРУКЦИИ',
+                title: 'HOMELAB • OFFLINE LIBRARY',
                 system: 'СИСТЕМА',
                 os: 'ОС',
                 uptime: 'АПТАЙМ',
                 status: 'СТАТУС СЕРВИСОВ',
-                fullMonitor: 'РИТУАЛ МОНИТОРИНГА',
-                offlineMaps: 'Карты Хаоса',
-                operations: 'ритуалов',
-                sysMonitor: 'Сканер Варпа',
-                northwestRegion: 'Северо-Западный сектор',
-                footer: '☠ Смерть Лже-Императору ☠ • Администратор: admin / homelib2024',
+                fullMonitor: 'МОНИТОРИНГ',
+                offlineMaps: 'Оффлайн-карты',
+                operations: 'операций',
+                sysMonitor: 'Мониторинг',
+                northwestRegion: 'Северо-Западный регион',
+                footer: 'Offline Library Hub • HomeLab',
                 hideMap: '▲ СВЕРНУТЬ',
-                showMap: '▼ РАЗВЕРНУТЬ'
+                showMap: '▼ РАЗВЕРНУТЬ',
+                mapLoading: 'КАРТА: ЗАГРУЗКА…',
+                mapReady: 'КАРТА: OK',
+                mapError: 'КАРТА: ОШИБКА'
             },
             en: {
-                title: 'STANDARD TEMPLATE CONSTRUCT',
+                title: 'HOMELAB • OFFLINE LIBRARY',
                 system: 'SYSTEM',
                 os: 'OS',
                 uptime: 'UPTIME',
                 status: 'SERVICE STATUS',
-                fullMonitor: 'MONITORING RITUAL',
-                offlineMaps: 'Chaos Maps',
-                operations: 'rituals',
-                sysMonitor: 'Warp Scanner',
-                northwestRegion: 'Northwestern Sector',
-                footer: '☠ Death to the False Emperor ☠ • Administrator: admin / homelib2024',
+                fullMonitor: 'MONITORING',
+                offlineMaps: 'Offline maps',
+                operations: 'operations',
+                sysMonitor: 'Monitoring',
+                northwestRegion: 'Northwestern region',
+                footer: 'Offline Library Hub • HomeLab',
                 hideMap: '▲ HIDE',
-                showMap: '▼ SHOW'
+                showMap: '▼ SHOW',
+                mapLoading: 'MAP: LOADING…',
+                mapReady: 'MAP: OK',
+                mapError: 'MAP: ERROR'
             }
         };
         
@@ -723,6 +1140,37 @@
         document.querySelectorAll('.lang-btn').forEach(btn => {
             btn.addEventListener('click', () => switchLanguage(btn.dataset.lang));
         });
+
+        // ==================== ПЕРЕКЛЮЧЕНИЕ ТЕМ ====================
+        const THEMES = ['keenetic', 'mechanicus', 'matrix'];
+        const THEME_COLORS = {
+            keenetic: '#eef3f8',
+            mechanicus: '#120d0b',
+            matrix: '#000000'
+        };
+
+        function applyTheme(theme) {
+            if (THEMES.indexOf(theme) === -1) theme = 'keenetic';
+            document.documentElement.dataset.theme = theme;
+            try {
+                localStorage.setItem('homelab-theme', theme);
+            } catch (e) {}
+
+            document.querySelectorAll('.theme-btn').forEach(btn => {
+                const active = btn.dataset.theme === theme;
+                btn.classList.toggle('active', active);
+                btn.setAttribute('aria-pressed', String(active));
+            });
+
+            const meta = document.querySelector('meta[name="theme-color"]');
+            if (meta) meta.setAttribute('content', THEME_COLORS[theme] || '#eef3f8');
+        }
+
+        document.querySelectorAll('.theme-btn').forEach(btn => {
+            btn.addEventListener('click', () => applyTheme(btn.dataset.theme));
+        });
+
+        applyTheme(document.documentElement.dataset.theme || 'keenetic');
         
         // ==================== ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ ====================
         function formatBytes(bytes) {
@@ -751,28 +1199,43 @@
         }
         
         // ==================== СТАТУС СЕРВИСОВ ====================
+        // Никаких захардкоженных IP: всё строится от адреса, по которому
+        // открыт дашборд. Работает и по IP, и по hostname, и на другом порту.
+        const HOST = location.hostname;
+        const PROTOCOL = location.protocol;
+        const directUrl = (port) => `${PROTOCOL}//${HOST}:${port}/`;
+
         const SERVICES = [
-            { id: 'nginx', url: 'http://192.168.1.46:24/' },
-            { id: 'kanboard', url: 'http://192.168.1.46:8081/' },
-            { id: 'filebrowser', url: 'http://192.168.1.46:8082/' },
-            { id: 'calibre', url: 'http://192.168.1.46:8083/' },
-            { id: 'kiwix', url: 'http://192.168.1.46:8084/' },
-            { id: 'tileserver', url: 'http://192.168.1.46:8085/' },
-            { id: 'cyberchef', url: 'http://192.168.1.46:8087/' },
-            { id: 'trilium', url: 'http://192.168.1.46:24/notes/' },
-            { id: 'navidrome', url: 'http://192.168.1.46:8090/' }
+            { id: 'nginx', url: '/' },
+            { id: 'filebrowser', url: directUrl(8082) },
+            { id: 'calibre', url: directUrl(8083) },
+            { id: 'kiwix', url: directUrl(8084) },
+            { id: 'tileserver', url: '/maps/health' },
+            { id: 'cyberchef', url: directUrl(8087) },
+            { id: 'trilium', url: '/notes/' },
+            { id: 'navidrome', url: directUrl(8090) }
         ];
-        
+
+        // Заполняем адрес сервера и прямые ссылки на сервисы.
+        const serverIpEl = document.getElementById('server-ip');
+        if (serverIpEl) serverIpEl.textContent = location.host;
+        document.title = 'HomeLab • ' + location.host;
+        document.querySelectorAll('[data-port]').forEach((link) => {
+            link.href = directUrl(link.dataset.port);
+        });
+
         async function checkServiceStatus() {
             for (const svc of SERVICES) {
+                const dot = document.getElementById(`status-${svc.id}`);
+                if (!dot) continue;
                 try {
                     const controller = new AbortController();
                     const timeoutId = setTimeout(() => controller.abort(), 3000);
                     await fetch(svc.url, { mode: 'no-cors', signal: controller.signal });
                     clearTimeout(timeoutId);
-                    document.getElementById(`status-${svc.id}`).classList.remove('offline');
+                    dot.classList.remove('offline');
                 } catch (e) {
-                    document.getElementById(`status-${svc.id}`).classList.add('offline');
+                    dot.classList.add('offline');
                 }
             }
         }
@@ -826,11 +1289,30 @@
                     if (gpuTemp) document.getElementById('gpu-temp').textContent = `${gpuTemp.value}°C`;
                 } catch (e) {}
                 
-                // Хардкод CPU/GPU
-                document.getElementById('cpu-model').textContent = 'Intel Core i5-2380P @ 3.10GHz';
-                document.getElementById('cpu-cores').textContent = currentLang === 'ru' ? '4 ядра' : '4 cores';
-                document.getElementById('gpu-name').textContent = 'NVIDIA GeForce GTX 1050 Ti';
-                document.getElementById('gpu-mem').textContent = '4 GB';
+                // Реальные CPU/GPU берём из hardware-api (:8089, systemd),
+                // если он доступен. Иначе оставляем прочерки, а не выдуманные данные.
+                try {
+                    const hwController = new AbortController();
+                    const hwTimeout = setTimeout(() => hwController.abort(), 2000);
+                    const hwRes = await fetch(`${PROTOCOL}//${HOST}:8089/api/hardware`, { signal: hwController.signal });
+                    clearTimeout(hwTimeout);
+                    const hw = await hwRes.json();
+                    if (hw.cpu && hw.cpu.model) {
+                        document.getElementById('cpu-model').textContent = hw.cpu.model;
+                    }
+                    if (hw.cpu && hw.cpu.cores) {
+                        document.getElementById('cpu-cores').textContent =
+                            `${hw.cpu.cores} ${currentLang === 'ru' ? 'ядер' : 'cores'}`;
+                    }
+                    if (hw.gpu && hw.gpu.name) {
+                        document.getElementById('gpu-name').textContent = hw.gpu.name;
+                    }
+                    if (hw.gpu && hw.gpu.memory) {
+                        document.getElementById('gpu-mem').textContent = hw.gpu.memory;
+                    }
+                } catch (e) {
+                    // hardware-api опционален — ничего не делаем.
+                }
                 
                 document.getElementById('update-time').textContent = 
                     new Date().toLocaleTimeString(currentLang === 'ru' ? 'ru-RU' : 'en-US', { hour: '2-digit', minute: '2-digit' });
@@ -846,81 +1328,119 @@
         setInterval(fetchSystemData, 5000);
         setInterval(checkServiceStatus, 30000);
         
-        // ==================== ИНИЦИАЛИЗАЦИЯ КАРТЫ ====================
-        function initMap() {
-            if (typeof maplibregl === 'undefined') {
-                document.getElementById('map').innerHTML = '<p style="color: #4a6a4a; text-align: center; padding-top: 150px;">Картографические данные недоступны</p>';
-                return;
-            }
-            
-            try {
-                mapInstance = new maplibregl.Map({
-                    container: 'map',
-                    style: 'http://192.168.1.46:24/maps/styles/northwestern/style.json',
-                    center: [30.3351, 59.9343],
-                    zoom: 8,
-                    minZoom: 2,
-                    maxZoom: 14
-                });
-                mapInstance.addControl(new maplibregl.NavigationControl());
-            } catch (e) {
-                console.error('Ошибка карты:', e);
-                document.getElementById('map').innerHTML = '<p style="color: #4a6a4a; text-align: center; padding-top: 150px;">Ошибка загрузки карты</p>';
-            }
-        }
-        
-        // ==================== СВОРАЧИВАНИЕ КАРТЫ ====================
+        // ==================== КАРТА ====================
+        const mapStatusEl = document.getElementById('map-status');
         const toggleBtn = document.getElementById('toggle-map-btn');
         const mapContainer = document.getElementById('map-container');
         const mapCard = document.getElementById('map-card');
         let mapVisible = true;
         let mapInstance = null;
+        let mapLoaded = false;
 
-        function updateMapButton() {
-            const hideText = translations[currentLang].hideMap;
-            const showText = translations[currentLang].showMap;
-            if (mapVisible) {
-                toggleBtn.innerHTML = hideText;
-            } else {
-                toggleBtn.innerHTML = showText;
+        function setMapStatus(key, isError) {
+            if (!mapStatusEl) return;
+            mapStatusEl.textContent = translations[currentLang][key] || key;
+            mapStatusEl.classList.toggle('error', !!isError);
+        }
+
+        function initMap() {
+            if (typeof maplibregl === 'undefined') {
+                document.getElementById('map').innerHTML =
+                    '<p style="color:var(--muted);text-align:center;padding:150px 16px 0;overflow-wrap:anywhere;">MapLibre не загрузился. Проверьте /libs/maplibre/maplibre-gl.js</p>';
+                setMapStatus('mapError', true);
+                return;
+            }
+
+            setMapStatus('mapLoading');
+            try {
+                mapInstance = new maplibregl.Map({
+                    container: 'map',
+                    // Относительный URL: работает на любом IP/hostname и через nginx.
+                    style: '/maps/styles/northwestern/style.json',
+                    center: [30.3351, 59.9343],
+                    zoom: 7,
+                    minZoom: 2,
+                    maxZoom: 14,
+                    attributionControl: true
+                });
+                mapInstance.addControl(new maplibregl.NavigationControl());
+
+                mapInstance.on('load', function () {
+                    mapLoaded = true;
+                    setMapStatus('mapReady');
+                    mapInstance.resize();
+                });
+
+                mapInstance.on('error', function (e) {
+                    const err = e && e.error ? e.error : e;
+                    console.error('Map error:', err);
+                    // Ошибки отдельных тайлов после загрузки не должны
+                    // переводить весь статус в «ошибка».
+                    if (!mapLoaded) setMapStatus('mapError', true);
+                });
+            } catch (e) {
+                console.error('Ошибка карты:', e);
+                document.getElementById('map').innerHTML =
+                    '<p style="color:var(--danger);text-align:center;padding:150px 16px 0;overflow-wrap:anywhere;">Ошибка инициализации карты</p>';
+                setMapStatus('mapError', true);
             }
         }
 
-        // 🔑 Инициализация карты при загрузке
+        function updateMapButton() {
+            toggleBtn.innerHTML = mapVisible
+                ? translations[currentLang].hideMap
+                : translations[currentLang].showMap;
+        }
+
         function initializeMapIfNeeded() {
             if (mapVisible && !mapInstance && typeof maplibregl !== 'undefined') {
                 initMap();
             }
         }
 
-        toggleBtn.addEventListener('click', function() {
+        toggleBtn.addEventListener('click', function () {
             if (mapVisible) {
                 mapContainer.style.height = '0';
                 mapCard.style.opacity = '0.7';
                 mapVisible = false;
             } else {
-                mapContainer.style.height = '400px';
+                // Возвращаем высоту из CSS-переменной --map-height.
+                mapContainer.style.height = '';
                 mapCard.style.opacity = '1';
                 mapVisible = true;
                 initializeMapIfNeeded();
+                // MapLibre не знает о CSS-переходе высоты: после раскрытия
+                // нужно пересчитать размер canvas, иначе карта серая/обрезанная.
+                setTimeout(function () {
+                    if (mapInstance) mapInstance.resize();
+                }, 350);
             }
             updateMapButton();
         });
 
-        // Обновить кнопку при смене языка
+        window.addEventListener('resize', function () {
+            if (mapInstance) mapInstance.resize();
+        });
+
+        // Обновить кнопку/статус при смене языка
         const originalSwitchLanguage = switchLanguage;
-        switchLanguage = function(lang) {
+        switchLanguage = function (lang) {
             originalSwitchLanguage(lang);
             updateMapButton();
+            if (mapLoaded) setMapStatus('mapReady');
+            else if (mapInstance) setMapStatus('mapLoading');
         };
 
-        // Инициализация кнопки
         updateMapButton();
+        setMapStatus('mapLoading');
 
-        // 🔑 ЗАПУСК КАРТЫ ПРИ ЗАГРУЗКЕ (через небольшую задержку, чтобы DOM и библиотеки загрузились)
-        setTimeout(function() {
+        // Запуск карты после полной загрузки страницы (скрипт в конце body,
+        // поэтому DOM уже готов; ждём только загрузку самого MapLibre).
+        if (document.readyState === 'complete') {
             initializeMapIfNeeded();
-        }, 500);
+        } else {
+            window.addEventListener('load', initializeMapIfNeeded);
+        }
     </script>
 </body>
 </html>

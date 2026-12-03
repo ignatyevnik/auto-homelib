@@ -1,20 +1,18 @@
-
----
-
-## 🚀 **БЫСТРЫЙ ЗАПУСК (КОПИРУЙТЕ ВСЕ КОМАНДЫ)**
+# Быстрый запуск HomeLab
 
 ```bash
 # 1. Создайте структуру папок
-mkdir -p auto-homelib/{nginx,scripts,tileserver,kanboard/plugins}
+mkdir -p auto-homelib/{nginx,scripts,tileserver}
 cd auto-homelib
 
-# 2. Создайте все файлы из ответа выше
+# 2. Скопируйте файлы проекта
 
-# 3. Дайте права на выполнение
+# 3. Права на скрипты
 chmod +x scripts/*.sh
 
-# 4. Создайте .htpasswd
-docker run --rm -it xmartlabs/htpasswd admin > nginx/.htpasswd
+# 4. Локальные переменные (IP, пароль FileBrowser)
+cp .env.example .env
+nano .env
 
 # 5. Монтируйте диски
 sudo ./scripts/mount_hdd.sh
@@ -26,4 +24,8 @@ sudo ./scripts/mount_hdd.sh
 docker compose up -d
 
 # 8. Проверьте доступ
-curl http://localhost:24
+curl http://localhost:24/healthz
+bash scripts/maps-doctor.sh
+```
+
+Пароль требуется только для FileBrowser (`http://IP:8082/`, логин/пароль из `.env`).

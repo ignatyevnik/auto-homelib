@@ -1,0 +1,1 @@
+# Keeps the bind-mount target in the repo so Docker does not create it as root.

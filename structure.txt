@@ -1,19 +1,28 @@
 auto-homelib/
 ├── docker-compose.yml
-├── .env
+├── .env.example
 ├── Makefile
+├── README.md
+├── MAPS.md
+├── NEXT_STEPS.md
 ├── nginx/
 │   ├── nginx.conf
 │   ├── dashboard.html
-│   └── .htpasswd
+│   └── libs/
+│       └── maplibre/
+│           ├── maplibre-gl.js
+│           └── maplibre-gl.css
 ├── tileserver/
-│   └── config.json
+│   ├── config.json
+│   └── styles/
+│       └── northwestern/
+│           └── style.json
 ├── scripts/
 │   ├── mount_hdd.sh
 │   ├── fix_permissions.sh
 │   ├── add_books.sh
-│   └── update_library.sh
-├── kanboard/
-│   └── plugins/
-├── README.md
+│   ├── maps-doctor.sh
+│   └── ...
+├── navidrome/          # runtime-данные, НЕ коммитить
+├── diagnosis.sh
 └── INSTALL.md

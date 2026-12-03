@@ -1,3 +1,12 @@
+# ==================== LOGGING / ЛОГИРОВАНИЕ ====================
+# Rotate container logs so a chatty service cannot fill the system disk.
+# Ротация логов контейнеров, чтобы болтливый сервис не забил диск.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 # ==================== NETWORKS / СЕТИ ====================
 # Docker network for all services / Сеть Docker для всех сервисов
 networks:
@@ -24,13 +33,6 @@ volumes:
       type: none
       o: bind
       device: /mnt/hdd2/docker/trilium
-  # Kanboard tasks data / Данные задач Kanboard
-  kanboard_data:
-    driver: local
-    driver_opts:
-      type: none
-      o: bind
-      device: /mnt/hdd2/docker/kanboard
   # FileBrowser database / База данных FileBrowser
   filebrowser_db:
     driver: local
@@ -49,13 +51,14 @@ services:
     container_name: homelib-nginx
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
-      - ./nginx/.htpasswd:/etc/nginx/.htpasswd:ro
       - ./nginx/dashboard.html:/usr/share/nginx/html/index.html:ro
       - books_data:/usr/share/nginx/html/books:ro
-      - ./nginx/libs:/etc/nginx/html/libs:ro
-      - ./nginx:/etc/nginx/html:ro
-      - ./nginx/maplibre-gl.js:/usr/share/nginx/html/maplibre-gl.js:ro
-      - ./nginx/maplibre-gl.css:/usr/share/nginx/html/maplibre-gl.css:ro
+      # Single source of truth for the local MapLibre build.
+      # Единственная копия локальной сборки MapLibre.
+      - ./nginx/libs:/usr/share/nginx/html/libs:ro
+      # Raw map archives, only used for the optional static PMTiles route.
+      # Сырые архивы карт — только для необязательного статического PMTiles.
+      - /mnt/hdd2/docker/pmtiles:/usr/share/nginx/html/pmtiles:ro
     ports:
       - "0.0.0.0:24:80"  # External port 24 -> internal 80 / Внешний порт 24 -> внутренний 80
     depends_on:
@@ -65,9 +68,18 @@ services:
         condition: service_started
       glances:
         condition: service_started
+      tileserver:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     networks:
       - homelib-net
     restart: unless-stopped
+    logging: *default-logging
 
   # -------------------- FILEBROWSER (FILE MANAGER) / ФАЙЛОВЫЙ МЕНЕДЖЕР --------------------
   # Web-based file manager / Веб-файловый менеджер
@@ -81,27 +93,13 @@ services:
     ports:
       - "8082:80"
     environment:
-      - FB_USERNAME=admin
-      - FB_PASSWORD=homelib2024
+      - FB_USERNAME=${FILEBROWSER_USER:-admin}
+      - FB_PASSWORD=${FILEBROWSER_PASSWORD:-homelib2024}
     command: --address=0.0.0.0 --port=80 --root=/srv
     networks:
       - homelib-net
     restart: unless-stopped
-
-  # -------------------- KANBOARD (TASK MANAGER) / МЕНЕДЖЕР ЗАДАЧ --------------------
-  # Kanban board for task management / Канбан-доска для управления задачами
-  kanboard:
-    image: kanboard/kanboard:latest
-    container_name: homelib-kanboard
-    volumes:
-      - kanboard_data:/var/www/app/data
-      - ./kanboard/plugins:/var/www/app/plugins
-      - ./kanboard/config.php:/var/www/app/config.php:ro
-    ports:
-      - "8081:80"
-    networks:
-      - homelib-net
-    restart: unless-stopped
+    logging: *default-logging
 
   # -------------------- TRILIUM (NOTES) / ЗАМЕТКИ --------------------
   # Hierarchical note-taking application / Иерархическое приложение для заметок
@@ -117,6 +115,7 @@ services:
     networks:
       - homelib-net
     restart: unless-stopped
+    logging: *default-logging
 
   # -------------------- GLANCES (SYSTEM MONITOR) / СИСТЕМНЫЙ МОНИТОРИНГ --------------------
   # Real-time system monitoring / Мониторинг системы в реальном времени
@@ -133,6 +132,7 @@ services:
     networks:
       - homelib-net
     restart: unless-stopped
+    logging: *default-logging
 
   # -------------------- CALIBRE-WEB (E-BOOK LIBRARY) / ЭЛЕКТРОННАЯ БИБЛИОТЕКА --------------------
   # Web interface for Calibre database / Веб-интерфейс для базы Calibre
@@ -151,6 +151,7 @@ services:
     networks:
       - homelib-net
     restart: unless-stopped
+    logging: *default-logging
 
   # -------------------- KIWIX (OFFLINE WIKI) / ОФФЛАЙН-ВИКИ --------------------
   # ZIM file server for offline Wikipedia/WikiHow / Сервер ZIM-файлов для оффлайн-Wikipedia
@@ -165,20 +166,39 @@ services:
   #  networks:
   #    - homelib-net
   #  restart: unless-stopped
+  #  logging: *default-logging
 
   # -------------------- TILESERVER (OFFLINE MAPS) / ОФФЛАЙН-КАРТЫ --------------------
-  # MBTiles server for offline maps / Сервер MBTiles для оффлайн-карт
+  # MBTiles/PMTiles server for offline vector maps.
+  # Сервер MBTiles/PMTiles для оффлайн-векторных карт.
+  # :8085 is the documented direct port and matches /maps/ in nginx.
+  # :8085 — документированный прямой порт, совпадает с /maps/ в nginx.
   tileserver:
     image: maptiler/tileserver-gl:latest
     container_name: homelib-tileserver
     volumes:
-      - /mnt/hdd2/docker/maps:/data              # Конфиги и стили
-      - /mnt/hdd2/docker/pmtiles:/data/mbtiles   # Карты (MBTiles)
+      # HDD2: существующие стили/конфиги и прочие файлы карт.
+      # HDD2: existing styles/configs and other map files.
+      - /mnt/hdd2/docker/maps:/data:ro
+      # Конфиг и стиль берём из репозитория, чтобы они версионировались.
+      # Config and style come from the repo so they are versioned.
+      - ./tileserver:/config:ro
+      # Архивы .mbtiles / .pmtiles на HDD2.
+      # .mbtiles / .pmtiles archives on HDD2.
+      - /mnt/hdd2/docker/pmtiles:/data/mbtiles:ro
+    command: ["--config", "/config/config.json"]
     ports:
-      - "8086:8080"
+      - "8085:8080"
+    environment:
+      # Host header is passed as host:port by nginx, so TileServer can build
+      # correct absolute URLs for /data/northwestern.json and /fonts/.
+      # nginx передаёт Host вместе с портом, поэтому TileServer строит
+      # корректные абсолютные ссылки на /data/... и /fonts/.
+      - TILESERVER_GL_ALLOWED_HOSTS=*
     networks:
       - homelib-net
     restart: unless-stopped
+    logging: *default-logging
 
   # -------------------- CYBERCHEF (DATA ANALYSIS) / АНАЛИЗ ДАННЫХ --------------------
   # Swiss Army knife for data manipulation / Швейцарский нож для обработки данных
@@ -190,7 +210,8 @@ services:
     networks:
       - homelib-net
     restart: unless-stopped
-    
+    logging: *default-logging
+
   # -------------------- NAVIDROME (МУЗЫКАЛЬНЫЙ СЕРВЕР) --------------------
   navidrome:
     image: deluan/navidrome:latest
@@ -212,6 +233,7 @@ services:
     networks:
       - homelib-net
     restart: unless-stopped
+    logging: *default-logging
 
   # -------------------- AI AGENT OLLAMA --------------------
   ollama:
@@ -227,7 +249,8 @@ services:
     networks:
       - homelib-net
     restart: unless-stopped
-    
+    logging: *default-logging
+
   # -------------------- OPEN WEBUI (ИНТЕРФЕЙС ДЛЯ OLLAMA) --------------------
   open-webui:
     image: ghcr.io/open-webui/open-webui:main
@@ -236,7 +259,7 @@ services:
       - /mnt/hdd2/docker/webui:/app/backend/data
     environment:
       - OLLAMA_BASE_URL=http://ollama:11434
-      - WEBUI_SECRET_KEY=your_secret_key_here
+      - WEBUI_SECRET_KEY=${WEBUI_SECRET_KEY:-your_secret_key_here}
     ports:
       - "8091:8080"
     networks:
@@ -244,3 +267,4 @@ services:
     restart: unless-stopped
     depends_on:
       - ollama
+    logging: *default-logging

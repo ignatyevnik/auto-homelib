@@ -2,13 +2,16 @@
   "options": {
     "paths": {
       "root": "/data",
-      "mbtiles": "/data",
-      "styles": "/data"
-    }
+      "mbtiles": "mbtiles",
+      "pmtiles": "mbtiles",
+      "styles": "/config/styles",
+      "fonts": "/usr/src/app/node_modules/tileserver-gl-styles/fonts"
+    },
+    "serveAllFonts": true
   },
   "styles": {
     "northwestern": {
-      "style": "style.json"
+      "style": "northwestern/style.json"
     }
   },
   "data": {

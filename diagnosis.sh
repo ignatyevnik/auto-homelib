@@ -1,26 +1,55 @@
-#!/bin/bash
-echo "=== ??????????? ???? HOMELAB ==="
+#!/usr/bin/env bash
+# ============================================================================
+# diagnosis.sh — быстрая проверка HomeLab на сервере
+# Ничего не меняет, только печатает состояние.
+# ============================================================================
 
-echo -e "\n1. IP ?????? ???????:"
-ip addr show | grep "inet " | grep -v 127.0.0.1
+cd "$(dirname "$0")" || exit 1
 
-echo -e "\n2. ????????????? ????? 24:"
-sudo netstat -tlnp | grep :24 || echo "? ???? 24 ?? ?????????!"
+if [ -f .env ]; then
+    # shellcheck disable=SC1091
+    . ./.env 2>/dev/null || true
+fi
 
-echo -e "\n3. ?????? ???????????:"
-docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
+IP="${SERVER_IP:-$(hostname -I 2>/dev/null | awk '{print $1}')}"
+PORT="${SERVER_PORT:-24}"
 
-echo -e "\n4. ????????? curl ????:"
-curl -s -o /dev/null -w "HTTP: %{http_code}\n" http://localhost:24 || echo "? localhost:24 ??????????"
+echo "=== Диагностика HomeLab ==="
 
-echo -e "\n5. ???? ?? IP:"
-curl -s -o /dev/null -w "HTTP: %{http_code}\n" http://192.168.1.46:24 || echo "? 192.168.1.46:24 ??????????"
+echo
+echo "1. IP сервера:"
+ip -brief addr show 2>/dev/null | grep -v '^lo' || ip addr show | grep 'inet ' | grep -v 127.0.0.1
 
-echo -e "\n6. ?????? UFW:"
-sudo ufw status | head -3
+echo
+echo "2. Порт ${PORT}:"
+ss -tlnp 2>/dev/null | grep ":${PORT}" || echo "  порт ${PORT} не слушается"
 
-echo -e "\n7. ??????? iptables ??? ????? 24:"
-sudo iptables -L -n | grep -E "Chain|24" | head -10
+echo
+echo "3. Контейнеры:"
+docker ps --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'
 
-echo -e "\n8. ???? Nginx (????????? ??????):"
-docker logs homelib-nginx --tail 10 2>&1 | grep -i error || echo "??? ??????"
+echo
+echo "4. HTTP через localhost:"
+for path in /healthz / /maps/health /maps/styles.json; do
+    printf '  %-22s -> ' "$path"
+    curl -s -o /dev/null -w '%{http_code}\n' --max-time 3 "http://localhost:${PORT}${path}" || echo 'нет соединения'
+done
+
+echo
+echo "5. HTTP через IP ${IP}:"
+curl -s -o /dev/null -w "  http://${IP}:${PORT}/ -> %{http_code}\n" --max-time 3 "http://${IP}:${PORT}/" || echo '  нет соединения'
+
+echo
+echo "6. Firewall (ufw):"
+sudo ufw status 2>/dev/null | head -5 || echo "  ufw недоступен"
+
+echo
+echo "7. Ошибки nginx:"
+docker logs homelib-nginx --tail 30 2>&1 | grep -iE 'error|crit|alert|emerg' | tail -10 || echo "  ошибок нет"
+
+echo
+echo "8. Ошибки TileServer:"
+docker logs homelib-tileserver --tail 30 2>&1 | grep -iE 'error|missing|raw data|sample' | tail -10 || echo "  ошибок нет"
+
+echo
+echo "Подробная диагностика карт: bash scripts/maps-doctor.sh"

@@ -30,7 +30,6 @@ for dir in \
     "$MOUNT1/downloads" \
     "$MOUNT2/docker/maps" \
     "$MOUNT2/docker/trilium" \
-    "$MOUNT2/docker/kanboard" \
     "$MOUNT2/docker/filebrowser"
 do
     sudo mkdir -p "$dir"
