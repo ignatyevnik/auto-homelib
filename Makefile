@@ -3,7 +3,8 @@
 # Использование: make help
 # ============================================================================
 
--include .env
+# .env читает Docker Compose; Make не парсит его, чтобы не падать на inline-комментариях.
+# SERVER_IP можно переопределить: make test-network SERVER_IP=192.168.1.94
 
 COMPOSE      ?= docker compose
 SERVER_IP    ?= 192.168.1.94
