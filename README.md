@@ -63,6 +63,7 @@ Most of the files contain tips or what is it about.
 | **CyberChef** | Анализ данных | 8087 | — |
 | **Hardware API** | CPU/GPU/диски для дашборда | 8089 | — |
 | **Navidrome** | Музыкальный сервер | 8090 | `admin / homelib2024` |
+| **3D Printer (Fluidd)** | Управление 3D-принтером | внешний | — |
 | **Glances** | Системный мониторинг | 61208 | — |
 
 **Пароль требуется только для FileBrowser** (у него собственный вход). Остальные сервисы открыты в локальной сети.
@@ -517,6 +518,12 @@ Ollama и Open WebUI убраны из `docker-compose.yml`, чтобы не д�
 - 300+ операций: Base64, Hex, JSON, AES, Gzip
 - Прямой доступ: `http://192.168.1.46:8087/`
 
+### 3D-принтер (Fluidd)
+
+- Ссылка: `http://192.168.1.88/fluidd/`
+- На сервере ничего не запускается: принтер и Fluidd включаются самостоятельно, карточка в дашборде — просто переход.
+- Если принтер выключен, ссылка не откроется; это нормально.
+
 ---
 
 ## 🔧 Управление контейнерами
@@ -742,6 +749,7 @@ docker compose up -d --remove-orphans
 | **CyberChef** | `http://192.168.1.46:8087/` |
 | **Hardware API** | `http://192.168.1.46:8089/api/hardware` |
 | **Navidrome** | `http://192.168.1.46:8090/` |
+| **3D Printer (Fluidd)** | `http://192.168.1.88/fluidd/` |
 | **Glances** | `http://192.168.1.46:61208/` |
 | **Trilium** | `http://192.168.1.46:24/notes/` |
 | **DevAcademy** | `http://192.168.1.46:24/devacademy/` |
@@ -835,6 +843,7 @@ nano .env    # SERVER_IP и FILEBROWSER_PASSWORD
 
 ## 📝 Changelog (значимые изменения)
 
+- **v3.7** — На дашборд добавлена карточка 3D-принтера (Fluidd, `http://192.168.1.88/fluidd/`)
 - **v3.6** — Ollama и Open WebUI убраны из стека для снижения нагрузки; данные на `/mnt/hdd2/docker/{ollama,webui}` не удалены
 - **v3.5** — Автозапуск стека при загрузке: `homelib.service`, проверка mountpoint HDD, старт Kiwix/Immich
 - **v3.4** — Keenetic-тема стала тёмной; мониторинг CPU/GPU/RAM/LOAD и заполненности дисков на дашборде
@@ -868,4 +877,4 @@ nano .env    # SERVER_IP и FILEBROWSER_PASSWORD
 
 **Автор:** [@ignatyevnik](https://github.com/ignatyevnik)  
 **Обновлено:** декабрь 2026  
-**Версия:** v3.6
+**Версия:** v3.7
