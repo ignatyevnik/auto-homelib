@@ -111,7 +111,7 @@ else
     for f in "${MBTILES[@]}"; do
         ok "MBTiles: $(basename "$f") ($(du -h "$f" | cut -f1))"
 
-        header="$(head -c 16 "$f" 2>/dev/null)"
+        header="$(head -c 16 "$f" 2>/dev/null | tr -d '\000')"
         case "$header" in
             "SQLite format 3") ok "  заголовок SQLite корректен" ;;
             *) fail "  это не SQLite/MBTiles (заголовок: $(printf '%s' "$header" | tr -cd '[:print:]'))" ;;
