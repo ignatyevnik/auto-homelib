@@ -12,7 +12,7 @@ SERVICE      ?=
 PHOTOS_COMPOSE = $(COMPOSE) --env-file .env.immich -f docker-compose.photos.yml
 
 .PHONY: help install start stop restart logs status fix-perms test-network \
-        maps-doctor maps-status hardware-api boot-enable photos-up photos-down photos-logs clean
+        maps-doctor maps-status pmtiles-info hardware-api boot-enable photos-up photos-down photos-logs clean
 
 help:
 	@echo "HomeLab — команды управления"
@@ -27,6 +27,7 @@ help:
 	@echo "  make test-network  проверить доступность порта $(WEB_PORT)"
 	@echo "  make maps-doctor   диагностика оффлайн-карт"
 	@echo "  make maps-status   быстрый статус TileServer и стиля"
+	@echo "  make pmtiles-info  схема PMTiles (FILE=/path/file.pmtiles)"
 	@echo "  make hardware-api  установить/обновить hardware-api (CPU/GPU/диски)"
 	@echo "  make boot-enable   автозапуск стека при загрузке системы"
 	@echo "  make photos-up     запустить Immich (нужен .env.immich)"
@@ -86,6 +87,10 @@ test-network:
 
 maps-doctor:
 	@bash ./scripts/maps-doctor.sh
+
+pmtiles-info:
+	@test -n "$(FILE)" || (echo "Укажите файл: make pmtiles-info FILE=/mnt/hdd2/docker/pmtiles/russia.pmtiles"; exit 1)
+	@python3 scripts/pmtiles-info.py "$(FILE)"
 
 maps-status:
 	@echo "== TileServer =="

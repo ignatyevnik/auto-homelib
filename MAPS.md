@@ -188,9 +188,17 @@ TileServer-GL 5 умеет PMTiles нативно. Один файл, без о�
 ### 5.1. Положить файл
 
 ```bash
-ls -lh /mnt/hdd2/docker/pmtiles/northwestern.pmtiles
+ls -lh /mnt/hdd2/docker/pmtiles/*.pmtiles
 head -c 7 /mnt/hdd2/docker/pmtiles/northwestern.pmtiles   # PMTiles
 ```
+
+Посмотреть метаданные и схему слоёв без внешних утилит:
+
+```bash
+python3 scripts/pmtiles-info.py /mnt/hdd2/docker/pmtiles/northwestern.pmtiles
+```
+
+Скрипт показывает `tile_type`, зум, `vector_layers` и предполагаемый стиль. Если файл на самом деле SQLite/MBTiles с расширением `.pmtiles`, он честно скажет об этом.
 
 ### 5.2. Переключить конфиг
 
@@ -221,6 +229,16 @@ curl -s http://127.0.0.1:24/maps/styles.json
 ### 5.3. Если PMTiles собран из OpenMapTiles
 
 Наш стиль подойдёт. Если это Protomaps Basemap (другая схема слоёв), нужен стиль Protomaps: его генерируют пакетом `@protomaps/basemaps` и кладут в `tileserver/styles/<id>/style.json`. Готовый универсальный стиль туда не подставляется — слои не совпадут.
+
+Проверка схемы:
+
+```bash
+python3 scripts/pmtiles-info.py /mnt/hdd2/docker/pmtiles/ВАШ_ФАЙЛ.pmtiles
+```
+
+- `vector layers` содержат `water`, `transportation`, `building`, `place` → схема OpenMapTiles/tilemaker, текущий стиль подходит.
+- содержат `earth`, `roads`, `places`, `pois` → Protomaps Basemap, нужен Protomaps-стиль.
+- `tile type` = `png/jpeg/webp/avif` → растровые тайлы, нужен растровый стиль.
 
 ### 5.4. Статическая раздача PMTiles (без TileServer)
 

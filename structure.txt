@@ -26,6 +26,7 @@ auto-homelib/
 │   ├── fix_permissions.sh
 │   ├── add_books.sh
 │   ├── maps-doctor.sh
+│   ├── pmtiles-info.py
 │   ├── hardware-api.py
 │   ├── hardware-api.service
 │   ├── homelib.service

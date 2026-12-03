@@ -380,6 +380,14 @@ docker compose restart tileserver nginx
 bash scripts/maps-doctor.sh
 ```
 
+Если планируешь использовать `.pmtiles`, сначала посмотри схему файла:
+
+```bash
+python3 scripts/pmtiles-info.py /mnt/hdd2/docker/pmtiles/russia.pmtiles
+```
+
+Скрипт покажет `tile_type`, зум и `vector_layers`. Для OpenMapTiles/tilemaker подходит текущий стиль; для Protomaps Basemap нужен отдельный Protomaps-стиль.
+
 Проверить вручную:
 
 ```bash
