@@ -6,7 +6,7 @@
 -include .env
 
 COMPOSE      ?= docker compose
-SERVER_IP    ?= 192.168.1.46
+SERVER_IP    ?= 192.168.1.94
 WEB_PORT     ?= 24
 SERVICE      ?=
 PHOTOS_COMPOSE = $(COMPOSE) --env-file .env.immich -f docker-compose.photos.yml

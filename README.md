@@ -456,6 +456,8 @@ make photos-up
 
 Ресурсы, бэкап и ограничения — в **[PHOTOS.md](PHOTOS.md)**. Если 8 ГБ RAM и нужен только базовый просмотр, ML-контейнер можно не запускать.
 
+> В `.env.immich` **не задавайте `IMMICH_HOST`**. Контейнеры Immich общаются между собой по Docker DNS (`database`, `redis`, `immich-machine-learning`); IP хоста в этой переменной ломает ML-контейнер с ошибкой `Cannot assign requested address`.
+
 ---
 
 ## 3D-принтер
