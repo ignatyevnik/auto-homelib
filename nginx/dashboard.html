@@ -295,6 +295,12 @@ h1 {
     display: none;
 }
 
+/* Serif-заголовок Mechanicus шире — чуть уменьшаем, чтобы не переносился. */
+:root[data-theme="mechanicus"] h1 {
+    font-size: clamp(1.05rem, 2.2vw, 1.55rem);
+    letter-spacing: 0.08em;
+}
+
 .header-right {
     display: flex;
     flex-wrap: wrap;
