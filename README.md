@@ -45,8 +45,8 @@ Most of the files contain tips or what is it about.
 | **RAM** | 8 GB | 16 GB + ZRAM/Swap |
 | **SSD (система)** | 120 GB | 240 GB → `/` (ОС + Docker) |
 | **HDD1** | 100 GB | 250+ GB → `/mnt/hdd1` (книги, ZIM, музыка) |
-| **HDD2** | 100 GB | 250+ GB → `/mnt/hdd2` (карты, БД, ИИ) |
-| **GPU** | опционально | NVIDIA (для Ollama) |
+| **HDD2** | 100 GB | 250+ GB → `/mnt/hdd2` (карты, БД, фото) |
+| **GPU** | не требуется | опционально, для мониторинга `nvidia-smi` |
 | **ОС** | Ubuntu 22.04/24.04 | Ubuntu 24.04 Server (Minimal) |
 
 ---
@@ -63,9 +63,7 @@ Most of the files contain tips or what is it about.
 | **CyberChef** | Анализ данных | 8087 | — |
 | **Hardware API** | CPU/GPU/диски для дашборда | 8089 | — |
 | **Navidrome** | Музыкальный сервер | 8090 | `admin / homelib2024` |
-| **Open WebUI** | Веб-интерфейс для локального ИИ | 8091 | первый юзер = админ |
 | **Glances** | Системный мониторинг | 61208 | — |
-| **Ollama** | Локальный ИИ (API) | 11434 | — |
 
 **Пароль требуется только для FileBrowser** (у него собственный вход). Остальные сервисы открыты в локальной сети.
 
@@ -124,11 +122,11 @@ df -h | grep /mnt/hdd
 
 ```bash
 # Данные на HDD1
-sudo mkdir -p /mnt/hdd1/docker/{books,kiwix,music,downloads}
+sudo mkdir -p /mnt/hdd1/docker/{books,kiwix,music,downloads,photos}
 sudo chown -R 1000:1000 /mnt/hdd1/docker
 
 # Данные на HDD2
-sudo mkdir -p /mnt/hdd2/docker/{trilium,filebrowser,maps,pmtiles,ollama,webui}
+sudo mkdir -p /mnt/hdd2/docker/{trilium,filebrowser,maps,pmtiles}
 sudo chown -R 1000:1000 /mnt/hdd2/docker
 
 # Локальные конфиги
@@ -489,65 +487,14 @@ docker compose restart nginx
 
 ---
 
-## 🤖 Локальный ИИ (Ollama + Open WebUI)
+## 🤖 Локальный ИИ (отключён)
 
-### Установка NVIDIA (если есть GPU)
+Ollama и Open WebUI убраны из `docker-compose.yml`, чтобы не держать лишнюю нагрузку на CPU/RAM. Данные на дисках не удалены:
 
-```bash
-# Драйвер
-sudo apt install -y ubuntu-drivers-common
-sudo ubuntu-drivers devices | grep recommended
-sudo apt install -y nvidia-driver-580
-sudo reboot
+- `/mnt/hdd2/docker/ollama`
+- `/mnt/hdd2/docker/webui`
 
-# После перезагрузки — проверить
-nvidia-smi
-
-# NVIDIA Container Toolkit
-curl -fsSL https://nvidia.github.io/libnvidia-container/gpgkey | \
-  sudo gpg --dearmor -o /usr/share/keyrings/nvidia-container-toolkit-keyring.gpg
-echo "deb [signed-by=/usr/share/keyrings/nvidia-container-toolkit-keyring.gpg] \
-  https://nvidia.github.io/libnvidia-container/stable/deb/amd64 /" | \
-  sudo tee /etc/apt/sources.list.d/nvidia-container-toolkit.list
-sudo apt update && sudo apt install -y nvidia-container-toolkit
-sudo nvidia-ctk runtime configure --runtime=docker
-sudo systemctl restart docker
-
-# Проверка
-docker run --rm --runtime=nvidia nvidia/cuda:12.0-base nvidia-smi
-```
-
-### Загрузка моделей
-
-```bash
-# Рекомендованные для 4 GB VRAM
-docker exec homelib-ollama ollama pull qwen2.5:3b
-docker exec homelib-ollama ollama pull llama3.2:3b
-docker exec homelib-ollama ollama pull phi3:mini
-docker exec homelib-ollama ollama pull deepseek-r1:1.5b
-docker exec homelib-ollama ollama pull tinyllama:1.1b
-
-# Список загруженных моделей
-docker exec homelib-ollama ollama list
-
-# Удалить модель
-docker exec homelib-ollama ollama rm <название>
-
-# Проверить, что GPU виден
-docker exec homelib-ollama nvidia-smi
-```
-
-### Использование
-
-**Веб-интерфейс:** `http://192.168.1.46:8091/`  
-**API:**
-```bash
-curl http://192.168.1.46:11434/api/generate -d '{
-  "model": "qwen2.5:3b",
-  "prompt": "Привет!",
-  "stream": false
-}'
-```
+Если понадобится вернуть — сервисы можно восстановить из истории Git (до коммита `v3.6`) или добавить заново. Для мониторинга GPU `nvidia-smi` на хосте остаётся нужен, но контейнеры ИИ больше не запускаются.
 
 ---
 
@@ -717,7 +664,7 @@ EOF
 ### Проверка портов
 
 ```bash
-sudo ss -tlnp | grep -E ':(24|8082|8083|8084|8085|8087|8089|8090|8091|61208|11434)'
+sudo ss -tlnp | grep -E ':(24|8082|8083|8084|8085|8087|8089|8090|61208)'
 ```
 
 ### Проверка Docker-сети
@@ -729,7 +676,7 @@ docker network inspect homelib-net | grep -E "Name|IPv4Address"
 ### Проверка доступа к сервисам
 
 ```bash
-for port in 24 8082 8083 8084 8085 8087 8089 8090 8091 61208; do
+for port in 24 8082 8083 8084 8085 8087 8089 8090 61208; do
   echo -n "Port $port: "
   curl -s -o /dev/null -w "%{http_code}\n" --max-time 2 http://localhost:$port/ 2>/dev/null || echo "FAIL"
 done
@@ -742,8 +689,6 @@ done
 | FileBrowser требует вход | Это единственный сервис с паролем | Логин/пароль задаются в `.env` (`FILEBROWSER_USER` / `FILEBROWSER_PASSWORD`) |
 | `SSL received a record that exceeded...` | Браузер форсирует HTTPS | Ввести явно `http://IP:24/` или очистить HSTS в браузере |
 | `TileServer //_root` ошибка | Комментарии `//` в JSON | Убрать комментарии из `config.json` |
-| `Ollama unknown runtime: nvidia` | NVIDIA Toolkit не настроен | `sudo nvidia-ctk runtime configure --runtime=docker` + `systemctl restart docker` |
-| `Driver/library version mismatch` | Драйвер обновлён, модуль старый | **Перезагрузить сервер** (`sudo reboot`) |
 | `Nginx host not found in upstream` | Контейнер не запущен или не в сети | `docker compose up -d` |
 | `location directive not allowed here` | Секция `location` вне блока `server` | Проверить скобки в `nginx.conf` |
 | `maplibre-gl.js 404` | Файл не смонтирован в `/usr/share/nginx/html/libs/` | Проверить `./nginx/libs:/usr/share/nginx/html/libs:ro` в compose и `curl -I /libs/maplibre/maplibre-gl.js` |
@@ -761,22 +706,8 @@ done
 ```bash
 docker logs homelib-nginx --tail 50
 docker logs homelib-tileserver --tail 50
-docker logs homelib-ollama --tail 50
 docker logs homelib-kiwix --tail 50
 sudo journalctl -u hardware-api -n 30
-```
-
-### Проверка GPU
-
-```bash
-# На хосте
-nvidia-smi
-
-# В контейнере Ollama
-docker exec homelib-ollama nvidia-smi
-
-# Тест через CUDA-контейнер
-docker run --rm --runtime=nvidia nvidia/cuda:12.0-base nvidia-smi
 ```
 
 ### Полный сброс
@@ -811,9 +742,7 @@ docker compose up -d --remove-orphans
 | **CyberChef** | `http://192.168.1.46:8087/` |
 | **Hardware API** | `http://192.168.1.46:8089/api/hardware` |
 | **Navidrome** | `http://192.168.1.46:8090/` |
-| **Open WebUI** | `http://192.168.1.46:8091/` |
 | **Glances** | `http://192.168.1.46:61208/` |
-| **Ollama API** | `http://192.168.1.46:11434/` |
 | **Trilium** | `http://192.168.1.46:24/notes/` |
 | **DevAcademy** | `http://192.168.1.46:24/devacademy/` |
 | **Photos (Immich, опционально)** | `http://192.168.1.46:2283/` |
@@ -856,11 +785,10 @@ make hardware-api
 | Calibre-Web | `admin` | `admin123` | Собственный вход приложения |
 | Navidrome | `admin` | `homelib2024` | Собственный вход приложения |
 | Trilium | `admin` | `homelib2024` | Собственный вход приложения |
-| Open WebUI | *(регистрация)* | *(свой)* | Первый пользователь = админ |
 
 Внешнего basic-auth у nginx больше нет: дашборд, карты, книги, Glances и остальные открыты в локальной сети. Пароль остался только у FileBrowser.
 
-У Calibre-Web, Navidrome, Trilium и Open WebUI остаются их собственные аккаунты — это не nginx, а внутренняя авторизация приложений. При желании она отключается в настройках соответствующего приложения.
+У Calibre-Web, Navidrome и Trilium остаются их собственные аккаунты — это не nginx, а внутренняя авторизация приложений. При желании она отключается в настройках соответствующего приложения.
 
 **Сменить дефолтные пароли после первого запуска!**
 
@@ -907,6 +835,7 @@ nano .env    # SERVER_IP и FILEBROWSER_PASSWORD
 
 ## 📝 Changelog (значимые изменения)
 
+- **v3.6** — Ollama и Open WebUI убраны из стека для снижения нагрузки; данные на `/mnt/hdd2/docker/{ollama,webui}` не удалены
 - **v3.5** — Автозапуск стека при загрузке: `homelib.service`, проверка mountpoint HDD, старт Kiwix/Immich
 - **v3.4** — Keenetic-тема стала тёмной; мониторинг CPU/GPU/RAM/LOAD и заполненности дисков на дашборде
 - **v3.4** — `hardware-api` отдаёт GPU (`nvidia-smi`) и диски; `scripts/hardware-api.py` + systemd unit
@@ -939,4 +868,4 @@ nano .env    # SERVER_IP и FILEBROWSER_PASSWORD
 
 **Автор:** [@ignatyevnik](https://github.com/ignatyevnik)  
 **Обновлено:** декабрь 2026  
-**Версия:** v3.5
+**Версия:** v3.6
