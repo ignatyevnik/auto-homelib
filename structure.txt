@@ -8,6 +8,7 @@ auto-homelib/
 ├── MAPS.md
 ├── PHOTOS.md
 ├── NEXT_STEPS.md
+├── LICENSE
 ├── nginx/
 │   ├── nginx.conf
 │   ├── dashboard.html

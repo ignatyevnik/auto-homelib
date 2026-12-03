@@ -1,600 +1,191 @@
-!!нужна доработка README.MD!!
 # 📚 Offline Library Hub v3
 
-Полностью автономная домашняя библиотека, оффлайн-карты, система задач и база знаний. Работает без интернета.
+**Автономная домашняя библиотека, оффлайн-карты, музыка, заметки, файлы и мониторинг сервера.**
+Работает в локальной сети без интернета. Разворачивается через Docker Compose на Ubuntu Server.
 
-Fully autonomous home library, offline maps, task tracker and knowledge base. Works without internet.
+[Лицензия: MIT](LICENSE) · [Карты](MAPS.md) · [Фотографии](PHOTOS.md) · [Чек-лист развёртывания](NEXT_STEPS.md)
 
----
-
-## ⚠️ Disclaimer
-
-### ENG
-The project was created by AI. So do not judge me cruelly :)
-
-This project was created to preserve some knowledge in case all the Internet will be shut down due to recent events in the World. Feel free to write some of the thoughts on this.
-
-With limited resources, but full of enthusiasm, I would like to share this "attempt" to help secure yourself and have, at least, a possibility to find the information you need about medicine (first-aid), agriculture, fixing auto (but only popular in Russia and former soviet countries), school books and some other things.
-
-The data is needed to be downloaded and moved to the target machine to deploy. It has offline maps for some regions of Russian Federation. If needed, I can correct the project later to manipulate different packages.
-
-**Be aware, that is not an easy task, if you are not quite familiar with Linux, docker, nginx, bash or terminal.**
-
-Most of the files contain tips or what is it about.
-
-### RU
-Данный проект был создан с помощью ИИ, так что не судите строго :)
-
-Проект был создан с целью сохранить некоторые знания, в случае если интернет будет отключен из-за недавних событий в мире. Можете свободно писать свои мысли по этому поводу.
-
-Полон энтузиазма, но с ограниченными ресурсами, я бы хотел поделиться "попыткой" обезопасить себя и, хотя бы иметь возможность найти информацию, которая нужна про медицину (оказание первой помощи), сельское хозяйство, ремонт автомобилей (но только популярные в России и бывших стран СССР), школьные учебники и некоторые другие вещи.
-
-Данные необходимо скачать и перенести на машину, на которой будет развернут проект. Имеются оффлайн карты для некоторых регионов Российской Федерации. Также, если потребуется, я смогу скорректировать проект позже и управлять пакетами.
-
-**Будьте внимательны, так как это может показаться нелегкой задачей, если вы не знакомы с такими вещами как Линукс, докер, сервер nginx, bash или терминал.**
-
-Большинство файлов содержит подсказки и что они обозначают.
+> **English:** A self-hosted, offline-first home library with books, Wikipedia, maps, music, notes, file manager and system monitoring. Docker Compose based; designed for a LAN-only home server.
 
 ---
 
-## ⚙️ Требования / Requirements
+## Содержание
+
+- [Что внутри](#что-внутри)
+- [Быстрый старт](#быстрый-старт)
+- [Требования](#требования)
+- [Сервисы и доступ](#сервисы-и-доступ)
+- [Диски и структура](#диски-и-структура)
+- [Установка](#установка)
+- [Автозапуск при загрузке](#автозапуск-при-загрузке)
+- [Обслуживание](#обслуживание)
+- [Карты](#карты)
+- [Мониторинг](#мониторинг)
+- [Фотографии (опционально)](#фотографии-опционально)
+- [3D-принтер](#3d-принтер)
+- [Темы дашборда](#темы-дашборда)
+- [Безопасность](#безопасность)
+- [Диагностика](#диагностика)
+- [Лицензия](#лицензия)
+- [Changelog](#changelog)
+
+---
+
+## Что внутри
+
+| Возможность | Реализация |
+|---|---|
+| Книги | Calibre-Web, каталог на HDD1 |
+| Оффлайн-Википедия | Kiwix + ZIM-файлы на HDD1 |
+| Оффлайн-карты | TileServer-GL + собственный стиль, данные на HDD2 |
+| Музыка | Navidrome, потоковая передача в браузере и клиентах |
+| Заметки | Trilium с иерархией и резервными копиями |
+| Файлы | FileBrowser: HDD1 и HDD2 |
+| Задачи и данные | CyberChef, Glances |
+| Мониторинг | Дашборд: CPU/GPU/RAM/LOAD, диски, статусы сервисов |
+| 3D-печать | Карточка-ссылка на Fluidd (`192.168.1.88/fluidd/`) |
+| Фотографии | Опциональный Immich (отдельный compose-файл) |
+
+Проект не требует облака, аккаунтов и внешних API. Всё работает по локальной сети.
+
+---
+
+## Быстрый старт
+
+```bash
+# 1. Код
+git clone https://github.com/ignatyevnik/auto-homelib.git
+cd auto-homelib
+
+# 2. Локальные настройки
+cp .env.example .env
+nano .env
+
+# 3. Каталоги на дисках (если ещё не созданы)
+sudo mkdir -p /mnt/hdd1/docker/{books,kiwix,music,downloads,photos}
+sudo mkdir -p /mnt/hdd2/docker/{trilium,filebrowser,maps,pmtiles}
+sudo chown -R 1000:1000 /mnt/hdd1/docker /mnt/hdd2/docker
+
+# 4. Запуск
+docker compose up -d --remove-orphans
+
+# 5. Проверка
+curl -s http://localhost:24/healthz
+bash scripts/maps-doctor.sh
+```
+
+Открыть: **`http://IP-сервера:24/`**.
+
+После первого запуска:
+
+```bash
+make hardware-api     # CPU/GPU/диски для дашборда
+make boot-enable      # автозапуск при загрузке
+```
+
+> Перед `make boot-enable` убедитесь, что `/mnt/hdd1` и `/mnt/hdd2` монтируются через `/etc/fstab`. Иначе юнит специально не запустит контейнеры, чтобы Docker не создал пустые каталоги на системном диске.
+
+---
+
+## Требования
 
 | Компонент | Минимум | Рекомендуется |
-|-----------|---------|---------------|
-| **CPU** | 2 ядра, x86_64 | 4+ ядра, AVX |
-| **RAM** | 8 GB | 16 GB + ZRAM/Swap |
-| **SSD (система)** | 120 GB | 240 GB → `/` (ОС + Docker) |
-| **HDD1** | 100 GB | 250+ GB → `/mnt/hdd1` (книги, ZIM, музыка) |
-| **HDD2** | 100 GB | 250+ GB → `/mnt/hdd2` (карты, БД, фото) |
-| **GPU** | не требуется | опционально, для мониторинга `nvidia-smi` |
-| **ОС** | Ubuntu 22.04/24.04 | Ubuntu 24.04 Server (Minimal) |
+|---|---|---|
+| CPU | 2 ядра, x86_64 | 4+ ядра |
+| RAM | 8 ГБ | 16 ГБ + swap |
+| Системный диск | 120 ГБ | 240 ГБ SSD |
+| HDD1 | 100 ГБ | 250+ ГБ: книги, ZIM, музыка, фото |
+| HDD2 | 100 ГБ | 250+ ГБ: карты, БД, Trilium, FileBrowser |
+| GPU | не требуется | для мониторинга `nvidia-smi` |
+| ОС | Ubuntu 22.04/24.04 | Ubuntu 24.04 Server |
+
+Проверка UID/GID (ожидается `1000`):
+
+```bash
+id -u
+id -g
+```
 
 ---
 
-## 🗂️ Стек сервисов
+## Сервисы и доступ
 
-| Сервис | Назначение | Порт | Логин/Пароль |
-|--------|-----------|------|--------------|
-| **Nginx + Dashboard** | Веб-портал и реверс-прокси | **24** | — |
-| **FileBrowser** | Файловый менеджер | 8082 | `admin / homelib2024` |
-| **Calibre-Web** | Электронная библиотека | 8083 | `admin / admin123` |
-| **Kiwix** | Офлайн-энциклопедия (Wikipedia) | 8084 | — |
-| **TileServer-GL** | Офлайн-карты | 8085 | — |
-| **CyberChef** | Анализ данных | 8087 | — |
-| **Hardware API** | CPU/GPU/диски для дашборда | 8089 | — |
-| **Navidrome** | Музыкальный сервер | 8090 | `admin / homelib2024` |
-| **3D Printer (Fluidd)** | Управление 3D-принтером | внешний | — |
-| **Glances** | Системный мониторинг | 61208 | — |
+| Сервис | Адрес | Назначение | Вход |
+|---|---|---|---|
+| **Дашборд** | `http://IP:24/` | Портал, мониторинг, карта | — |
+| **FileBrowser** | `http://IP:8082/` | Файловый менеджер | `admin / homelib2024` |
+| **Calibre-Web** | `http://IP:8083/` | Электронная библиотека | `admin / admin123` |
+| **Kiwix** | `http://IP:8084/` | Оффлайн-Википедия | — |
+| **TileServer-GL** | `http://IP:8085/` | Оффлайн-карты | — |
+| **CyberChef** | `http://IP:8087/` | Анализ данных | — |
+| **Hardware API** | `http://IP:8089/api/hardware` | CPU/GPU/диски | — |
+| **Navidrome** | `http://IP:8090/` | Музыка | `admin / homelib2024` |
+| **Trilium** | `http://IP:24/notes/` | Заметки | `admin / homelib2024` |
+| **Glances** | `http://IP:61208/` | Системный мониторинг | — |
+| **3D Printer** | `http://192.168.1.88/fluidd/` | Fluidd / Klipper | — |
+| **Photos** *(опционально)* | `http://IP:2283/` | Immich | регистрация |
 
-**Пароль требуется только для FileBrowser** (у него собственный вход). Остальные сервисы открыты в локальной сети.
+**Общего пароля nginx больше нет.** FileBrowser требует свой вход; у Calibre-Web, Navidrome и Trilium остаются их собственные аккаунты — это внутренняя авторизация приложений, а не общий пароль портала.
 
 ---
 
-## 🚀 Быстрый старт (первичная установка)
+## Диски и структура
 
-### 1. Установка Docker и зависимостей
+```
+HDD1 (/mnt/hdd1/docker)
+├── books/        # Calibre-Web
+├── kiwix/        # ZIM + library.xml
+├── music/        # Navidrome
+├── downloads/    # временные загрузки
+└── photos/       # оригиналы Immich (если включён)
+
+HDD2 (/mnt/hdd2/docker)
+├── maps/         # конфиги и дополнительные файлы карт
+├── pmtiles/      # .mbtiles / .pmtiles
+├── trilium/      # заметки
+├── filebrowser/  # база файлового менеджера
+└── immich/       # Postgres Immich (если включён)
+
+SSD
+└── ~/auto-homelib/   # репозиторий, конфиги, стили, дашборд
+```
+
+Карты устроены так: **большие архивы лежат на HDD2**, а маленькие `config.json` и `style.json` — в репозитории и монтируются в `/config` контейнера TileServer. Это позволяет версионировать настройки и не трогать данные на дисках.
+
+> Все пути в `docker-compose.yml` заданы явно. Если меняете раскладку дисков — правьте compose и `hardware-api.py`, а не только переменные `.env`.
+
+---
+
+## Установка
+
+### 1. Docker и базовые пакеты
 
 ```bash
 sudo apt update && sudo apt upgrade -y
 sudo apt install -y docker.io docker-compose-plugin git curl wget make
-sudo usermod -aG docker $USER
+sudo usermod -aG docker "$USER"
 newgrp docker
+sudo systemctl enable --now docker
 ```
 
-### 2. Проверка UID/GID (должен быть 1000)
-
-```bash
-id -u   # Ожидается: 1000
-id -g   # Ожидается: 1000
-```
-
-Если UID не 1000 — создайте пользователя:
-
-```bash
-sudo useradd -u 1000 -g 1000 -m -s /bin/bash homelab
-sudo usermod -aG docker homelab
-```
-
-### 3. Клонирование репозитория
+### 2. Клонирование и `.env`
 
 ```bash
 git clone https://github.com/ignatyevnik/auto-homelib.git
 cd auto-homelib
-
-# Локальные переменные (IP, пути). Файл .env не хранится в Git.
 cp .env.example .env
 nano .env
 ```
 
-### 4. Монтирование дисков
+`.env` нужен для `SERVER_IP` и пароля FileBrowser. Пути к дискам в текущем compose заданы напрямую.
 
-```bash
-# Проверить, что HDD видны
-lsblk -f
+### 3. Монтирование HDD через `/etc/fstab`
 
-# Смонтировать (замените /dev/sdb1 и /dev/sdc1 на свои)
-sudo ./scripts/mount_hdd.sh
-
-# Проверить
-df -h | grep /mnt/hdd
-```
-
-### 5. Создание структуры каталогов
-
-```bash
-# Данные на HDD1
-sudo mkdir -p /mnt/hdd1/docker/{books,kiwix,music,downloads,photos}
-sudo chown -R 1000:1000 /mnt/hdd1/docker
-
-# Данные на HDD2
-sudo mkdir -p /mnt/hdd2/docker/{trilium,filebrowser,maps,pmtiles}
-sudo chown -R 1000:1000 /mnt/hdd2/docker
-
-# Локальные конфиги
-mkdir -p ./nginx ./tileserver ./scripts ./calibre-web/config ./navidrome/data
-```
-
-### 6. Настройка доступа
-
-Отдельный `.htpasswd` для nginx больше не нужен: авторизация осталась только у FileBrowser, у которого есть собственный вход.
-
-```bash
-# Логин/пароль FileBrowser задаются в .env
-nano .env
-# FILEBROWSER_USER=admin
-# FILEBROWSER_PASSWORD=ваш_пароль
-```
-
-FileBrowser доступен и напрямую на `:8082`, и через nginx по `/files/` — в обоих случаях он показывает свою форму входа.
-
-### 7. Настройка IP-адреса
-
-IP нужен только для удобства (`make status`, подсказки), в конфигах nginx и дашборда он больше не захардкожен: дашборд строит ссылки от того адреса, по которому вы его открыли.
-
-```bash
-# Узнать текущий IP
-ip addr show | grep "inet " | grep -v 127.0.0.1
-
-# Указать в .env
-nano .env
-# SERVER_IP=192.168.1.46
-```
-
-### 8. Запуск всех сервисов
-
-```bash
-# Права на скрипты
-chmod +x scripts/*.sh
-
-# Запуск
-docker compose up -d
-
-# Проверка
-docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
-```
-
-### 9. Запуск Kiwix (отдельно!)
-
-Kiwix запускается **вручную**, вне `docker-compose.yml` (иначе ломает Nginx).
-
-```bash
-# Создать пустую библиотеку (если ещё нет)
-cat > /mnt/hdd1/docker/kiwix/library.xml << 'EOF'
-<?xml version="1.0" encoding="UTF-8"?>
-<library version="20110515">
-</library>
-EOF
-
-# Запуск
-docker rm -f homelib-kiwix 2>/dev/null
-docker run -d \
-  --name homelib-kiwix \
-  -p 8084:8080 \
-  -v /mnt/hdd1/docker/kiwix:/data \
-  --restart unless-stopped \
-  ghcr.io/kiwix/kiwix-tools:latest \
-  kiwix-serve --port=8080 --nolibrarybutton --library /data/library.xml
-```
-
-### 10. Hardware API (systemd-сервис)
-
-Скрипт и unit-файл лежат в репозитории: [`scripts/hardware-api.py`](scripts/hardware-api.py) и [`scripts/hardware-api.service`](scripts/hardware-api.service). API отдаёт модель CPU, загрузку/память/температуру GPU через `nvidia-smi` и заполненность дисков.
-
-```bash
-sudo mkdir -p /opt/homelab
-sudo cp scripts/hardware-api.py /opt/homelab/hardware-api.py
-sudo cp scripts/hardware-api.service /etc/systemd/system/hardware-api.service
-
-# Если ваше имя пользователя не malkavlib — поправьте User= в unit-файле:
-# sudo nano /etc/systemd/system/hardware-api.service
-
-sudo systemctl daemon-reload
-sudo systemctl enable --now hardware-api
-curl http://localhost:8089/api/health
-curl http://localhost:8089/api/hardware
-```
-
-Если сервис уже был установлен старой версией — просто замените файл и перезапустите:
-
-```bash
-sudo cp scripts/hardware-api.py /opt/homelab/hardware-api.py
-sudo systemctl restart hardware-api
-```
-
-### 11. Проверка доступа
-
-```bash
-# Дашборд
-curl -I http://localhost:24/
-
-# Все контейнеры
-docker ps
-
-# Kiwix
-curl -I http://localhost:8084/
-
-# Hardware API
-curl http://localhost:8089/api/hardware
-```
-
-Откройте в браузере: **`http://192.168.1.46:24/`**
-
----
-
-## 🔄 Обновление системы
-
-### Обновить образы контейнеров
-
-```bash
-cd ~/auto-homelib
-docker compose pull
-docker compose up -d
-docker image prune -f
-```
-
-### Обновить Kiwix (отдельно)
-
-```bash
-docker pull ghcr.io/kiwix/kiwix-tools:latest
-docker rm -f homelib-kiwix
-# Запустить заново командой из раздела «Быстрый старт», п.9
-```
-
-### Обновить конфиги (из Git)
-
-```bash
-cd ~/auto-homelib
-git pull origin main
-
-# Если были локальные изменения — сохранить в стэш
-git stash
-git pull
-git stash pop
-
-# Перезапустить (--remove-orphans уберёт контейнеры удалённых сервисов)
-docker compose up -d --remove-orphans
-docker exec homelib-nginx nginx -t && docker exec homelib-nginx nginx -s reload
-```
-
-### Обновление с v3.1 до v3.2 (важно: диски и Kanboard)
-
-В v3.2 удалён Kanboard и внешний basic-auth. Данные на дисках при этом не удаляются.
-
-```bash
-cd ~/auto-homelib
-
-# 1. Бэкап конфигов и маленьких БД (на всякий случай)
-tar -czf ~/homelab-pre-v32-$(date +%Y%m%d).tar.gz \
-  nginx tileserver docker-compose.yml .env
-
-# 2. Остановить Kanboard и сохранить его данные (каталог не удаляем)
-docker stop homelib-kanboard 2>/dev/null || true
-sudo tar -czf ~/kanboard-backup-$(date +%Y%m%d).tar.gz -C /mnt/hdd2/docker kanboard
-ls -la /mnt/hdd2/docker/kanboard /mnt/hdd2/docker/maps /mnt/hdd2/docker/pmtiles
-
-# 3. Если в /mnt/hdd2/docker/maps были свои config.json/styles —
-#    они остаются на месте, но TileServer теперь читает ./tileserver/.
-#    Перенесите ручные правки в ./tileserver/ или сделайте копию:
-sudo cp -a /mnt/hdd2/docker/maps/config.json /mnt/hdd2/docker/maps/config.json.bak 2>/dev/null || true
-sudo cp -a /mnt/hdd2/docker/maps/styles /mnt/hdd2/docker/maps/styles.bak 2>/dev/null || true
-
-# 4. Поднять стек и убрать осиротевший контейнер Kanboard
-docker compose up -d --remove-orphans
-# конфиг/стиль карт подхватятся после перезапуска контейнера
-docker compose restart tileserver nginx
-
-# 5. Проверить, что данные на месте и карты живы
-docker compose ps
-ls -la /mnt/hdd2/docker/kanboard
-bash scripts/maps-doctor.sh
-```
-
-Важно:
-
-- **Не выполняйте** `docker compose down -v`: это не нужно и может удалить именованные тома.
-- `/mnt/hdd2/docker/kanboard` остаётся нетронутым. Когда доска точно не понадобится — удалите каталог вручную после бэкапа.
-- Пароль теперь только у FileBrowser. Если вы меняли пароль в `.env`, это влияет на создание новой базы; у существующей базы пароль меняется в UI FileBrowser.
-- Карты: большие архивы остаются на HDD2 (`/mnt/hdd2/docker/pmtiles`), конфиг и стиль читаются из репозитория (системный диск) и монтируются в `/config`, поэтому данные HDD2 не перезаписываются.
-
-### Обновить систему (Ubuntu)
-
-```bash
-sudo apt update && sudo apt upgrade -y
-sudo apt autoremove -y
-```
-
----
-
-## 📚 Пополнение библиотеки
-
-### 📖 Книги для Calibre-Web
-
-**Способ 1: Веб-интерфейс (рекомендуется)**
-
-1. Откройте `http://192.168.1.46:8083/`
-2. Войдите: `admin / admin123`
-3. **Admin → Feature Configuration** → включить **«Enable Uploading»**
-4. На главной странице — кнопка **Upload** → загрузить DJVU/FB2/EPUB/PDF
-
-**Способ 2: Через файловую систему**
-
-```bash
-# Скопировать книги
-cp /путь/к/книгам/*.fb2 /mnt/hdd1/docker/books/
-cp /путь/к/книгам/*.djvu /mnt/hdd1/docker/books/
-
-# Права
-sudo chown -R 1000:1000 /mnt/hdd1/docker/books/
-
-# Перезапустить Calibre-Web для индексации
-docker restart homelib-calibre
-```
-
-**Способ 3: Импорт через CLI (если установлен мод universal-calibre)**
-
-```bash
-docker exec homelib-calibre calibredb add /books/*.fb2 --with-library /books -r
-```
-
-**Где брать книги:**
-- `https://archive.org/details/ussr_education` — советские учебники
-- `https://libgen.is/` — техническая литература
-- `https://flibusta.site/` — художественная литература
-- `http://sheba.spb.ru/shkola/` — школьная программа
-
-### 🌍 ZIM-файлы для Kiwix
-
-```bash
-# Скачать ZIM (пример: Wikipedia RU)
-cd /mnt/hdd1/downloads
-wget http://iso.nl.netbsd.org/kiwix/zim/wikipedia/wikipedia_ru_all_maxi_2024-01.zim
-# или с зеркала:
-# wget https://mirrors.dotsrc.org/kiwix/zim/wikipedia/wikipedia_ru_all_maxi_2024-01.zim
-
-# Переместить в папку Kiwix
-mv *.zim /mnt/hdd1/docker/kiwix/
-sudo chown -R 1000:1000 /mnt/hdd1/docker/kiwix/
-
-# Обновить library.xml
-cat > /mnt/hdd1/docker/kiwix/library.xml << 'EOF'
-<?xml version="1.0" encoding="UTF-8"?>
-<library version="20110515">
-  <book id="wikipedia_ru" path="/data/wikipedia_ru_all_maxi_2024-01.zim" title="Wikipedia RU"></book>
-</library>
-EOF
-
-# Перезапустить Kiwix
-docker restart homelib-kiwix
-```
-
-**Где брать ZIM:**
-- `http://iso.nl.netbsd.org/kiwix/zim/` — зеркало NLUUG
-- `https://mirrors.dotsrc.org/kiwix/zim/` — зеркало dotsrc
-- `https://library.kiwix.org/` — каталог (только просмотр)
-
-### 🎵 Музыка для Navidrome
-
-```bash
-# Скопировать музыку
-cp -r /путь/к/музыке/* /mnt/hdd1/docker/music/
-sudo chown -R 1000:1000 /mnt/hdd1/docker/music/
-
-# Перезапустить для сканирования
-docker restart homelib-music
-```
-
-Форматы: MP3, FLAC, AAC, OPUS, OGG.
-
-### 🗺️ Карты для TileServer
-
-Полный разбор — в отдельном документе: **[MAPS.md](MAPS.md)**. Там причины прошлой неудачи, диагностика, MBTiles и PMTiles, шрифты и частые ошибки.
-
-Короткая версия:
-
-```bash
-# 1. Положить архив карты (имя должно совпадать с tileserver/config.json)
-sudo mv northwestern.mbtiles /mnt/hdd2/docker/pmtiles/
-sudo chown 1000:1000 /mnt/hdd2/docker/pmtiles/northwestern.mbtiles
-
-# 2. Конфиг и стиль уже в репозитории:
-#    tileserver/config.json
-#    tileserver/styles/northwestern/style.json
-
-# 3. Перезапустить
-docker compose up -d tileserver nginx
-docker compose restart tileserver
-
-# 4. Проверить
-bash scripts/maps-doctor.sh
-curl -sI http://127.0.0.1:24/maps/styles/northwestern/style.json
-```
-
-Что важно знать:
-
-- `tileserver/config.json` **монтируется** в контейнер как `/config/config.json` (раньше он вообще не монтировался — из-за этого карта не работала).
-- `.mbtiles` / `.pmtiles` лежат в `/mnt/hdd2/docker/pmtiles/` и видны контейнеру как `/data/mbtiles/`.
-- TileServer-GL 5 умеет и MBTiles, и PMTiles. Для PMTiles достаточно заменить в конфиге `mbtiles` на `pmtiles` — см. MAPS.md.
-- Подписи работают офлайн: шрифты `Noto Sans Regular` берутся из образа, скачивать ничего не нужно.
-
-**Где брать карты:**
-- `https://download.geofabrik.de/russia/` — OSM PBF по регионам (собрать через tilemaker)
-- `https://maps.protomaps.com/builds/` — готовые PMTiles
-- `https://data.maptiler.com/` — MBTiles (платно)
-
-### 📷 Фотографии (Immich, опционально)
-
-Да, фотобиблиотеку можно поставить. Для домашнего сервера удобнее всего **Immich**: мобильная автозагрузка, лица, поиск, альбомы. Он вынесен в отдельный стек и не запускается вместе с основным:
-
-```bash
-cp .env.immich.example .env.immich
-nano .env.immich
-
-docker compose --env-file .env.immich -f docker-compose.photos.yml up -d
-```
-
-Оригиналы — на HDD1 (`/mnt/hdd1/docker/photos`), база — на HDD2. Подробности, ресурсы, бэкап и ограничения: [PHOTOS.md](PHOTOS.md).
-
-### 🎓 DevAcademy (офлайн-курсы)
-
-```bash
-# Сборка
-git clone https://github.com/ignatyevnik/DevAcademy.git
-cd DevAcademy
-npm install
-npm run build
-
-# Разместить в Nginx
-sudo mkdir -p /mnt/hdd2/docker/devacademy
-sudo cp -r dist/* /mnt/hdd2/docker/devacademy/
-sudo chown -R 1000:1000 /mnt/hdd2/docker/devacademy/
-```
-
-Добавить в `nginx.conf`:
-```nginx
-location /devacademy/ {
-    alias /usr/share/nginx/html/devacademy/;
-    try_files $uri $uri/ /devacademy/index.html;
-}
-```
-
-Добавить volume в `docker-compose.yml` для `nginx`:
-```yaml
-- /mnt/hdd2/docker/devacademy:/usr/share/nginx/html/devacademy:ro
-```
-
-```bash
-docker compose restart nginx
-```
-
----
-
-## 🤖 Локальный ИИ (отключён)
-
-Ollama и Open WebUI убраны из `docker-compose.yml`, чтобы не держать лишнюю нагрузку на CPU/RAM. Данные на дисках не удалены:
-
-- `/mnt/hdd2/docker/ollama`
-- `/mnt/hdd2/docker/webui`
-
-Если понадобится вернуть — сервисы можно восстановить из истории Git (до коммита `v3.6`) или добавить заново. Для мониторинга GPU `nvidia-smi` на хосте остаётся нужен, но контейнеры ИИ больше не запускаются.
-
----
-
-## 📝 Работа с сервисами
-
-### Trilium (заметки)
-
-- Иерархия: дневник, проекты, ссылки
-- Прокси: `http://192.168.1.46:24/notes/`
-- Импорт/экспорт: **Settings → Backup**
-
-### FileBrowser (файлы)
-
-- Два корня: `/srv/hdd1` и `/srv/hdd2`
-- Загрузка, скачивание, редактирование
-- Прямой доступ: `http://192.168.1.46:8082/`
-
-### CyberChef (данные)
-
-- 300+ операций: Base64, Hex, JSON, AES, Gzip
-- Прямой доступ: `http://192.168.1.46:8087/`
-
-### 3D-принтер (Fluidd)
-
-- Ссылка: `http://192.168.1.88/fluidd/`
-- На сервере ничего не запускается: принтер и Fluidd включаются самостоятельно, карточка в дашборде — просто переход.
-- Если принтер выключен, ссылка не откроется; это нормально.
-
----
-
-## 🔧 Управление контейнерами
-
-```bash
-# Все сервисы
-docker compose up -d                    # запустить
-docker compose down                     # остановить
-docker compose restart                  # перезапустить
-docker compose logs -f <сервис>         # логи
-docker compose ps                       # статус
-docker compose pull                     # обновить образы
-
-# Отдельный сервис
-docker compose up -d <сервис>
-docker compose down <сервис>
-docker compose restart <сервис>
-docker logs homelib-<сервис> --tail 30
-
-# Kiwix (отдельно)
-docker restart homelib-kiwix
-docker logs homelib-kiwix --tail 30
-```
-
-### Проверка конфигурации Nginx
-
-```bash
-docker exec homelib-nginx nginx -t
-docker exec homelib-nginx nginx -s reload
-```
-
-### Автозапуск при загрузке системы
-
-У всех сервисов уже есть `restart: unless-stopped`, но одного этого мало: если контейнер был удалён или стек не поднимался после переустановки, Docker его не создаст. Добавлен systemd-юнит, который при загрузке делает `docker compose up -d`:
-
-```bash
-make boot-enable
-```
-
-Что он делает:
-
-- включает Docker в автозапуск (`systemctl enable docker`);
-- ставит `/etc/systemd/system/homelib.service`;
-- при старте проверяет, что `/mnt/hdd1` и `/mnt/hdd2` **смонтированы** — чтобы Docker не создал пустые каталоги на системном диске;
-- ставит drop-in для Docker, который заставляет демон ждать монтирования HDD до старта контейнеров;
-- поднимает основной compose-стек;
-- пытается стартовать `homelib-kiwix`, если контейнер существует;
-- запускает Immich, если рядом есть `.env.immich`.
-
-Проверка:
-
-```bash
-systemctl status homelib.service
-journalctl -u homelib.service -n 50 --no-pager
-```
-
-Если репозиторий лежит не в `/home/malkavlib/auto-homelib`, поправьте `WorkingDirectory` в юните:
-
-```bash
-sudo nano /etc/systemd/system/homelib.service
-sudo systemctl daemon-reload
-sudo systemctl restart homelib.service
-```
-
-**Важно: HDD должны монтироваться при загрузке через `/etc/fstab`.** Если они монтируются вручную скриптом, после перезагрузки юнит остановится на проверке `mountpoint`, и контейнеры не увидят данные. Пример:
+Это важно для автозапуска и сохранности данных. Пример:
 
 ```bash
 sudo blkid /dev/sdb1 /dev/sdc1
 ```
-
-Добавить в `/etc/fstab` (UUID и файловую систему подставьте свои):
 
 ```fstab
 UUID=xxxx-xxxx  /mnt/hdd1  ext4  defaults,nofail  0  2
@@ -607,275 +198,396 @@ sudo mount -a
 mountpoint /mnt/hdd1 && mountpoint /mnt/hdd2
 ```
 
-Отключить автозапуск:
+Если диски уже были смонтированы вручную, перенесите параметры из `mount`/`blkid` в fstab.
+
+### 4. Каталоги
+
+```bash
+sudo mkdir -p /mnt/hdd1/docker/{books,kiwix,music,downloads,photos}
+sudo mkdir -p /mnt/hdd2/docker/{trilium,filebrowser,maps,pmtiles}
+sudo chown -R 1000:1000 /mnt/hdd1/docker /mnt/hdd2/docker
+```
+
+### 5. Запуск стека
+
+```bash
+docker compose up -d --remove-orphans
+docker compose ps
+```
+
+Проверка:
+
+```bash
+curl -s http://localhost:24/healthz
+curl -s http://localhost:24/maps/health
+```
+
+### 6. Kiwix (отдельный контейнер)
+
+Kiwix запускается отдельно от compose:
+
+```bash
+docker rm -f homelib-kiwix 2>/dev/null || true
+mkdir -p /mnt/hdd1/docker/kiwix
+cat > /mnt/hdd1/docker/kiwix/library.xml <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<library version="20110515">
+</library>
+EOF
+
+docker run -d \
+  --name homelib-kiwix \
+  -p 8084:8080 \
+  -v /mnt/hdd1/docker/kiwix:/data \
+  --restart unless-stopped \
+  ghcr.io/kiwix/kiwix-tools:latest \
+  kiwix-serve --port=8080 --nolibrarybutton --library /data/library.xml
+```
+
+ZIM-файлы кладутся в `/mnt/hdd1/docker/kiwix/`, после чего контейнер перезапускается.
+
+### 7. Hardware API (CPU/GPU/диски)
+
+```bash
+make hardware-api
+curl -s http://localhost:8089/api/hardware
+```
+
+Если сервис уже был установлен старой версией, `make hardware-api` заменит файл и перезапустит его. При другом имени пользователя поправьте `User=` в `/etc/systemd/system/hardware-api.service`.
+
+### 8. Автозапуск
+
+```bash
+make boot-enable
+systemctl status homelib.service
+```
+
+Подробнее — в разделе [Автозапуск](#автозапуск-при-загрузке).
+
+---
+
+## Автозапуск при загрузке
+
+`make boot-enable` устанавливает:
+
+- `/etc/systemd/system/homelib.service` — запускает `docker compose up -d` после Docker и проверки HDD;
+- drop-in для Docker `/etc/systemd/system/docker.service.d/homelib-mounts.conf` — Docker ждёт монтирования `/mnt/hdd1` и `/mnt/hdd2`;
+- включает Docker в автозапуск.
+
+Юнит также:
+
+- стартует `homelib-kiwix`, если контейнер существует;
+- запускает Immich, если рядом есть `.env.immich`.
+
+Проверка:
+
+```bash
+systemctl status homelib.service
+journalctl -u homelib.service -n 80 --no-pager
+```
+
+Если репозиторий лежит не в `/home/malkavlib/auto-homelib`:
+
+```bash
+sudo nano /etc/systemd/system/homelib.service
+# WorkingDirectory=/ваш/путь/auto-homelib
+sudo systemctl daemon-reload
+sudo systemctl restart homelib.service
+```
+
+Отключить:
 
 ```bash
 sudo systemctl disable homelib.service
 ```
 
+> Если HDD не смонтированы, юнит упадёт на `ExecStartPre` — это защита от создания пустых каталогов на системном диске. Исправьте fstab и запустите `sudo systemctl start homelib.service`.
+
 ---
 
-## 💾 Резервное копирование
+## Обслуживание
 
-### Бэкап конфигов
+### Makefile
 
-```bash
-cd ~
-tar -czf homelab-config-$(date +%Y%m%d).tar.gz \
-  auto-homelib/nginx \
-  auto-homelib/tileserver \
-  auto-homelib/docker-compose.yml \
-  auto-homelib/.env \
-  /opt/homelab/
+```text
+make help            # список команд
+make start           # поднять стек
+make stop            # остановить
+make restart         # перезапустить
+make status          # контейнеры, диски, порт
+make logs            # логи (SERVICE=nginx)
+make maps-doctor     # диагностика карт
+make maps-status     # быстрый статус TileServer
+make hardware-api    # обновить CPU/GPU/диски API
+make boot-enable     # автозапуск
+make photos-up       # запустить Immich
+make photos-down     # остановить Immich
+make fix-perms       # права на HDD
+make clean           # очистка неиспользуемых образов
 ```
 
-### Бэкап данных
+### Обновление
 
 ```bash
-# HDD1 (книги, ZIM, музыка)
-sudo tar -czf hdd1-backup-$(date +%Y%m%d).tar.gz -C /mnt/hdd1/docker \
-  books kiwix music
-
-# HDD2 (карты, БД, модели ИИ)
-sudo tar -czf hdd2-backup-$(date +%Y%m%d).tar.gz -C /mnt/hdd2/docker \
-  trilium filebrowser maps
-```
-
-### Восстановление
-
-```bash
-# Распаковать конфиги
-tar -xzf homelab-config-YYYYMMDD.tar.gz -C ~/
-
-# Распаковать данные
-sudo tar -xzf hdd1-backup-YYYYMMDD.tar.gz -C /mnt/hdd1/docker
-sudo chown -R 1000:1000 /mnt/hdd1/docker
-
-# Запустить
 cd ~/auto-homelib
-docker compose up -d
-```
+git pull origin main
 
-### Автоматический бэкап (cron)
-
-```bash
-sudo tee /etc/cron.d/homelab-backup > /dev/null << 'EOF'
-0 3 * * 0 malkavlib cd /home/malkavlib && tar -czf /mnt/hdd2/backup/homelab-config-$(date +\%Y\%m\%d).tar.gz auto-homelib/nginx auto-homelib/tileserver auto-homelib/docker-compose.yml
-EOF
-```
-
----
-
-## 🆘 Диагностика и решение проблем
-
-### Проверка портов
-
-```bash
-sudo ss -tlnp | grep -E ':(24|8082|8083|8084|8085|8087|8089|8090|61208)'
-```
-
-### Проверка Docker-сети
-
-```bash
-docker network inspect homelib-net | grep -E "Name|IPv4Address"
-```
-
-### Проверка доступа к сервисам
-
-```bash
-for port in 24 8082 8083 8084 8085 8087 8089 8090 61208; do
-  echo -n "Port $port: "
-  curl -s -o /dev/null -w "%{http_code}\n" --max-time 2 http://localhost:$port/ 2>/dev/null || echo "FAIL"
-done
-```
-
-### Частые проблемы
-
-| Симптом | Причина | Решение |
-|---------|---------|---------|
-| FileBrowser требует вход | Это единственный сервис с паролем | Логин/пароль задаются в `.env` (`FILEBROWSER_USER` / `FILEBROWSER_PASSWORD`) |
-| `SSL received a record that exceeded...` | Браузер форсирует HTTPS | Ввести явно `http://IP:24/` или очистить HSTS в браузере |
-| `TileServer //_root` ошибка | Комментарии `//` в JSON | Убрать комментарии из `config.json` |
-| `Nginx host not found in upstream` | Контейнер не запущен или не в сети | `docker compose up -d` |
-| `location directive not allowed here` | Секция `location` вне блока `server` | Проверить скобки в `nginx.conf` |
-| `maplibre-gl.js 404` | Файл не смонтирован в `/usr/share/nginx/html/libs/` | Проверить `./nginx/libs:/usr/share/nginx/html/libs:ro` в compose и `curl -I /libs/maplibre/maplibre-gl.js` |
-| Карта пустая, в консоли 404 на `style.json` | Нет стиля или неверный id | `curl -s http://127.0.0.1:24/maps/styles.json`; сверить `config.styles` |
-| Карта пустая, 404 на `/data/...` или `/fonts/...` | nginx не проксирует корневые пути TileServer | Обновить `nginx.conf` (location `/data/`, `/fonts/`, `/styles/`) и перезапустить nginx |
-| `Serving raw data only` в логах TileServer | Нет подходящего стиля для этих тайлов | Свой `style.json` + запись в `config.styles`; см. MAPS.md |
-| `Downloading sample data` в логах TileServer | TileServer не нашёл файл карты | Файл в `/mnt/hdd2/docker/pmtiles/`, имя совпадает с `config.data` |
-| Нет подписей на карте | Не найдены глифы шрифта | Проверить `curl /fonts/Noto%20Sans%20Regular/0-255.pbf`; см. MAPS.md |
-| `address already in use` (порт) | Процесс занял порт | `sudo lsof -i :PORT` → `sudo kill -9 PID` |
-| `/tmp заполнен 100%` | Мусор от Docker/системы | `sudo rm -rf /tmp/*` + `systemctl restart docker` |
-| `No space left on device` | Диск заполнен | `docker system prune -af` + очистка логов |
-
-### Логи проблемных сервисов
-
-```bash
-docker logs homelib-nginx --tail 50
-docker logs homelib-tileserver --tail 50
-docker logs homelib-kiwix --tail 50
-sudo journalctl -u hardware-api -n 30
-```
-
-### Полный сброс
-
-```bash
-# Остановить всё
-docker compose down
-docker rm -f homelib-kiwix 2>/dev/null
-
-# Очистить неиспользуемые образы/сети (НЕ трогает данные на HDD)
-docker system prune -af
-# ВНИМАНИЕ: не запускайте docker volume prune -f —
-# это может затронуть именованные тома стека.
-
-# Перезапустить (уберёт осиротевшие контейнеры)
+docker compose pull
 docker compose up -d --remove-orphans
 
-# Kiwix — отдельно (см. раздел «Быстрый старт», п.9)
+docker exec homelib-nginx nginx -t
+docker exec homelib-nginx nginx -s reload
 ```
+
+После обновления конфигов карт:
+
+```bash
+docker compose restart tileserver nginx
+```
+
+### Резервное копирование
+
+```bash
+# Конфиги и небольшие БД
+tar -czf ~/homelab-config-$(date +%Y%m%d).tar.gz \
+  nginx tileserver docker-compose.yml .env navidrome/data calibre-web/config
+
+# HDD1
+sudo tar -czf ~/hdd1-$(date +%Y%m%d).tar.gz -C /mnt/hdd1/docker \
+  books kiwix music
+
+# HDD2
+sudo tar -czf ~/hdd2-$(date +%Y%m%d).tar.gz -C /mnt/hdd2/docker \
+  trilium filebrowser maps pmtiles
+```
+
+Бэкап лучше хранить на **другом физическом диске**. Для Immich — отдельные команды в [PHOTOS.md](PHOTOS.md).
 
 ---
 
-## 🌐 Доступ ко всем сервисам
+## Карты
 
-| Сервис | URL |
-|--------|-----|
-| **Дашборд** | `http://192.168.1.46:24/` |
-| **FileBrowser** | `http://192.168.1.46:8082/` |
-| **Calibre-Web** | `http://192.168.1.46:8083/` |
-| **Kiwix** | `http://192.168.1.46:8084/` |
-| **TileServer** | `http://192.168.1.46:8085/` |
-| **CyberChef** | `http://192.168.1.46:8087/` |
-| **Hardware API** | `http://192.168.1.46:8089/api/hardware` |
-| **Navidrome** | `http://192.168.1.46:8090/` |
-| **3D Printer (Fluidd)** | `http://192.168.1.88/fluidd/` |
-| **Glances** | `http://192.168.1.46:61208/` |
-| **Trilium** | `http://192.168.1.46:24/notes/` |
-| **DevAcademy** | `http://192.168.1.46:24/devacademy/` |
-| **Photos (Immich, опционально)** | `http://192.168.1.46:2283/` |
+Кратко:
 
-### 🎨 Темы дашборда
+- данные: `/mnt/hdd2/docker/pmtiles/northwestern.mbtiles` (или `.pmtiles`);
+- конфиг: [`tileserver/config.json`](tileserver/config.json);
+- стиль: [`tileserver/styles/northwestern/style.json`](tileserver/styles/northwestern/style.json);
+- проверка: `bash scripts/maps-doctor.sh`.
 
-В шапке дашборда есть три кнопки переключения стиля:
+```bash
+ls -lh /mnt/hdd2/docker/pmtiles/
+docker compose restart tileserver nginx
+bash scripts/maps-doctor.sh
+```
 
-1. **Keenetic** — тёмная тема в духе Keenetic/Netcraze: тёмно-синие карточки, синий акцент, скругления; не бьёт по глазам ночью.
-2. **Mechanicus** — Warhammer 40k, Adeptus Mechanicus: тёмный фон, красный/латунный акцент, шестерни и свечение.
-3. **Matrix** — чёрный терминал с зелёным неоном и сканлайнами.
+Проверить вручную:
 
-Выбор сохраняется в `localStorage` браузера (`homelab-theme`) и не сбрасывается при перезагрузке. На телефоне тема переключается отдельной строкой из трёх кнопок, шрифты и сетка карточек адаптируются под ширину экрана.
+```bash
+curl -s http://127.0.0.1:24/maps/styles.json
+curl -sI http://127.0.0.1:24/maps/styles/northwestern/style.json
+curl -s http://127.0.0.1:24/data/northwestern.json
+```
 
-### 📊 Мониторинг CPU / GPU / RAM / дисков
+Полная инструкция, причины прошлых ошибок, MBTiles/PMTiles и шрифты — в **[MAPS.md](MAPS.md)**.
 
-- CPU, RAM, LOAD и uptime берутся из Glances (`/api/glances/...`).
-- GPU (загрузка, VRAM, температура) и заполненность `/`, `/mnt/hdd1`, `/mnt/hdd2` — из `hardware-api` на хосте (`:8089`).
-- Если GPU показывает `—`, проверьте `nvidia-smi` на хосте и что `hardware-api` обновлён/перезапущен:
+---
+
+## Мониторинг
+
+Дашборд показывает:
+
+- **CPU, RAM, LOAD, uptime** — из Glances;
+- **GPU (загрузка, VRAM, температура)** — из `hardware-api` через `nvidia-smi`;
+- **диски `/`, `/mnt/hdd1`, `/mnt/hdd2`** — из `hardware-api` (Glances в контейнере не видит хостовые HDD).
+
+Установка/обновление:
+
+```bash
+make hardware-api
+nvidia-smi
+curl -s http://localhost:8089/api/hardware
+```
+
+Если GPU показывает `—`:
 
 ```bash
 nvidia-smi
 sudo systemctl status hardware-api
-curl -s http://localhost:8089/api/hardware
+sudo journalctl -u hardware-api -n 30
 ```
 
-Установка/обновление API:
+Если диски пустые — проверьте, что `hardware-api` обновлён и HDD смонтированы (`df -h`).
+
+Проверка API Glances:
 
 ```bash
-make hardware-api
+curl -s http://localhost:24/api/glances/cpu
+curl -s http://localhost:24/api/glances/fs
+curl -s http://localhost:24/api/glances/gpu
 ```
 
 ---
 
-## 🔑 Учётные данные
+## Фотографии (опционально)
 
-| Сервис | Логин | Пароль | Примечание |
-|--------|-------|--------|------------|
-| **FileBrowser** | `admin` | `homelib2024` | Единственный обязательный вход; меняется в `.env` или в UI |
-| Calibre-Web | `admin` | `admin123` | Собственный вход приложения |
-| Navidrome | `admin` | `homelib2024` | Собственный вход приложения |
-| Trilium | `admin` | `homelib2024` | Собственный вход приложения |
-
-Внешнего basic-auth у nginx больше нет: дашборд, карты, книги, Glances и остальные открыты в локальной сети. Пароль остался только у FileBrowser.
-
-У Calibre-Web, Navidrome и Trilium остаются их собственные аккаунты — это не nginx, а внутренняя авторизация приложений. При желании она отключается в настройках соответствующего приложения.
-
-**Сменить дефолтные пароли после первого запуска!**
-
-### Безопасность и гигиена репозитория
-
-В репозитории исторически лежали runtime-данные и секреты. Это стоит почистить один раз:
+Immich не входит в основной стек и не запускается вместе с ним.
 
 ```bash
-# 38 МБ кеша обложек и navidrome.db не должны быть в Git
+cp .env.immich.example .env.immich
+nano .env.immich
+
+sudo mkdir -p /mnt/hdd1/docker/photos /mnt/hdd2/docker/immich/postgres
+sudo chown -R 1000:1000 /mnt/hdd1/docker/photos /mnt/hdd2/docker/immich
+
+make photos-up
+```
+
+- оригиналы: `/mnt/hdd1/docker/photos`;
+- база: `/mnt/hdd2/docker/immich/postgres`;
+- доступ: `http://IP:2283/`.
+
+Ресурсы, бэкап и ограничения — в **[PHOTOS.md](PHOTOS.md)**. Если 8 ГБ RAM и нужен только базовый просмотр, ML-контейнер можно не запускать.
+
+---
+
+## 3D-принтер
+
+На дашборде есть карточка **3D Printer**, ведущая на:
+
+```text
+http://192.168.1.88/fluidd/
+```
+
+Это просто ссылка. Сервер не проксирует Fluidd и не проверяет статус принтера: он включается самостоятельно. Если принтер выключен, страница не откроется — это нормально.
+
+---
+
+## Темы дашборда
+
+В шапке три кнопки:
+
+1. **Keenetic** — тёмная тема в духе Keenetic/Netcraze.
+2. **Mechanicus** — Warhammer 40k, Adeptus Mechanicus: тёмный фон, латунь, шестерни.
+3. **Matrix** — чёрный терминал с зелёным неоном и сканлайнами.
+
+Выбор сохраняется в `localStorage` (`homelab-theme`). На телефоне темы располагаются отдельной строкой, карточки перестраиваются в одну колонку.
+
+---
+
+## Безопасность
+
+Проект рассчитан на **доверенную локальную сеть**, а не на публикацию в интернет.
+
+- Внешний basic-auth nginx отключён.
+- **FileBrowser** требует собственный вход (`admin / homelib2024` по умолчанию).
+- У Calibre-Web, Navidrome и Trilium есть свои аккаунты приложений.
+- Не публикуйте порт `24` напрямую в интернет без TLS и отдельного reverse-proxy.
+- Пароли в `.env` и `.env.immich` не коммитьте.
+- Смените дефолтные пароли после первого запуска.
+
+Очистка секретов из Git (если репозиторий был с runtime-данными):
+
+```bash
 git rm -r --cached navidrome/data
-# локальные переменные — тоже не для Git
 git rm --cached .env
 git commit -m "Remove runtime data and local secrets from Git"
 ```
 
-После этого `.env` создаётся из примера:
+Удаление из текущего коммита не стирает историю; при необходимости используйте `git filter-repo`.
+
+---
+
+## Диагностика
 
 ```bash
-cp .env.example .env
-nano .env    # SERVER_IP и FILEBROWSER_PASSWORD
+# Контейнеры и порты
+docker compose ps
+sudo ss -tlnp | grep -E ':(24|8082|8083|8084|8085|8087|8089|8090|61208)'
+
+# Сервисы
+curl -s http://localhost:24/healthz
+curl -s http://localhost:24/maps/health
+curl -s http://localhost:8089/api/hardware
+
+# Логи
+docker logs homelib-nginx --tail 50
+docker logs homelib-tileserver --tail 50
+sudo journalctl -u hardware-api -n 30
+sudo journalctl -u homelib.service -n 50
 ```
 
-Пароль FileBrowser меняется в его веб-интерфейсе (**Settings → Users**) или через переменные `.env` при первом создании базы.
-
-> Удаление из текущего коммита не стирает секреты из истории Git. Если репозиторий публичный — смените пароли; при необходимости почистите историю `git filter-repo`.
-
----
-
-## 📋 Полезные ссылки
-
-- **Репозиторий:** `https://github.com/ignatyevnik/auto-homelib`
-- **DevAcademy:** `https://github.com/ignatyevnik/DevAcademy`
-- **Kiwix-зеркала:**
-  - `http://iso.nl.netbsd.org/kiwix/zim/`
-  - `https://mirrors.dotsrc.org/kiwix/zim/`
-- **OSM-данные:** `https://download.geofabrik.de/russia/`
-- **Protomaps:** `https://maps.protomaps.com/builds/`
-- **Книги:** `https://archive.org/`, `https://libgen.is/`
-- **Шрифты для карт:** `https://fonts.openmaptiles.org/`
-- **Docker Hub:** `https://hub.docker.com/`
-- **Navidrome-клиенты:** DSub (Android), play:Sub (iOS), Ultrasonic
+| Симптом | Что проверить |
+|---|---|
+| Дашборд не открывается | `docker compose ps`; контейнер `homelib-nginx`; порт 24 |
+| FileBrowser просит вход | Это нормально; логин/пароль в `.env` или UI |
+| Карта пустая | `bash scripts/maps-doctor.sh`; логи TileServer |
+| GPU/диски на дашборде `—` | `make hardware-api`; `nvidia-smi`; `curl :8089/api/hardware` |
+| Автозапуск не сработал | `systemctl status homelib.service`; `mountpoint /mnt/hdd1 /mnt/hdd2` |
+| Нет места | `docker system prune -af`; старые логи; размер ZIM/карт |
+| Permission denied на HDD | `make fix-perms`; UID/GID 1000 |
+| 502 от nginx | Контейнер-источник не запущен или не в сети |
 
 ---
 
-## 📝 Changelog (значимые изменения)
+## Структура проекта
 
-- **v3.8** — Блок «Хранилище» перенесён в центральную колонку между системой и статусом сервисов; на планшете/телефоне — под системой
-- **v3.7** — На дашборд добавлена карточка 3D-принтера (Fluidd, `http://192.168.1.88/fluidd/`)
-- **v3.6** — Ollama и Open WebUI убраны из стека для снижения нагрузки; данные на `/mnt/hdd2/docker/{ollama,webui}` не удалены
-- **v3.5** — Автозапуск стека при загрузке: `homelib.service`, проверка mountpoint HDD, старт Kiwix/Immich
-- **v3.4** — Keenetic-тема стала тёмной; мониторинг CPU/GPU/RAM/LOAD и заполненности дисков на дашборде
-- **v3.4** — `hardware-api` отдаёт GPU (`nvidia-smi`) и диски; `scripts/hardware-api.py` + systemd unit
-- **v3.4** — Опциональный стек Immich для фотографий (`docker-compose.photos.yml`, `PHOTOS.md`)
-- **v3.3** — Три темы дашборда (Keenetic / Adeptus Mechanicus / Matrix) с переключателем в шапке и сохранением выбора
-- **v3.3** — Адаптивка: нормальные размеры шрифтов и сетки на телефоне, перенос шапки, touch-friendly кнопки, карта высотой от viewport
-- **v3.2** — Убран Kanboard (данные на `/mnt/hdd2/docker/kanboard` не удаляются, сервис просто отключён)
-- **v3.2** — Внешний basic-auth nginx убран; пароль остался только у FileBrowser (свой вход)
-- **v3.2** — Карты: конфиг и стиль монтируются из репозитория, архивы остаются на HDD2 (`/mnt/hdd2/docker/{maps,pmtiles}`)
-- **v3.1** — Починены оффлайн-карты: порт TileServer 8085, стиль и шрифты офлайн, nginx проксирует `/maps/`, `/data/`, `/fonts/`, `/styles/`; добавлены `MAPS.md` и `scripts/maps-doctor.sh`
-- **v3.1** — Дашборд без захардкоженных IP, относительный URL карты, корректный resize при сворачивании, статус загрузки карты
-- **v3.1** — Ротация логов Docker, healthcheck nginx, gzip и кеш статики; убраны дубликаты MapLibre и мёртвый `nginx-pmtiles`
-- **v3.1** — Гигиена репозитория: runtime-данные Navidrome и секреты больше не должны попадать в Git (`.gitignore`, `.env.example`)
-- **v3.0** — Переход на Ubuntu Server, Docker Compose v3, добавлены Ollama/Open WebUI/Navidrome/Hardware API
-- **v3.0** — Дашборд с двумя темами (Default / Warhammer 40k), локализация RU/EN, сворачиваемая карта
-- **v3.0** — Kiwix вынесен из `docker-compose.yml` (запускается отдельно)
-- **v3.0** — TileServer переведён на MBTiles с векторными тайлами Северо-Западного региона
-- **v2.0** — Добавлены CyberChef, Glances, Trilium, Kanboard, FileBrowser
-- **v1.0** — Базовый Nginx + Kiwix + Calibre-Web
-
----
-
-## 📄 Лицензия
-
-Проект распространяется «как есть», без гарантий. Используйте на свой страх и риск.
-
-Данные (книги, энциклопедии, карты) — из открытых источников (OpenStreetMap, Internet Archive, Kiwix). Соблюдайте лицензии источников.
+```text
+auto-homelib/
+├── docker-compose.yml          # основной стек
+├── docker-compose.photos.yml   # опциональный Immich
+├── .env.example                # локальные переменные
+├── LICENSE                     # MIT
+├── README.md
+├── MAPS.md                     # карты: диагностика и рецепты
+├── PHOTOS.md                   # Immich
+├── NEXT_STEPS.md               # чек-лист развёртывания
+├── Makefile
+├── nginx/
+│   ├── nginx.conf
+│   ├── dashboard.html
+│   └── libs/                   # MapLibre локально
+├── tileserver/
+│   ├── config.json
+│   └── styles/northwestern/style.json
+├── scripts/
+│   ├── maps-doctor.sh
+│   ├── hardware-api.py
+│   ├── hardware-api.service
+│   ├── homelib.service
+│   ├── docker-homelib-mounts.conf
+│   └── ...
+└── navidrome/                  # runtime-данные, не коммитить
+```
 
 ---
 
-**Автор:** [@ignatyevnik](https://github.com/ignatyevnik)  
-**Обновлено:** декабрь 2026  
-**Версия:** v3.8
+## Лицензия
+
+Код проекта распространяется по лицензии **MIT** — см. [LICENSE](LICENSE).
+
+Данные имеют собственные лицензии:
+
+- OpenStreetMap / карты — © OpenStreetMap contributors, ODbL;
+- Protomaps — BSD-3-Clause;
+- книги, ZIM, музыка — лицензии источников;
+- стиль карты — производная от `tileserver-gl-styles` (MapTiler, BSD-2-Clause), атрибуция OSM обязательна.
+
+---
+
+## Changelog
+
+- **v3.9** — README переписан, добавлена лицензия MIT
+- **v3.8** — блок «Хранилище» в центральной колонке дашборда
+- **v3.7** — карточка 3D-принтера (Fluidd)
+- **v3.6** — Ollama и Open WebUI убраны из стека
+- **v3.5** — автозапуск стека и защита от старта без HDD
+- **v3.4** — тёмная Keenetic, мониторинг CPU/GPU/RAM/дисков
+- **v3.1–v3.3** — карты, темы, адаптивка, исправление nginx
+- **v3.0** — переход на Ubuntu Server и Docker Compose
+- **v1.0–v2.0** — первые версии: Nginx, Kiwix, Calibre-Web, FileBrowser, Trilium, CyberChef, Glances
+
+---
+
+**Автор:** [@ignatyevnik](https://github.com/ignatyevnik)<br>
+**Обновлено:** декабрь 2026<br>
+**Версия:** v3.9
