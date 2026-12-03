@@ -124,6 +124,10 @@ services:
     container_name: homelib-glances
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro  # Docker monitoring / Мониторинг Docker
+      # HDDs for Glances filesystem fallback (hardware-api is primary)
+      # HDD для резервного отображения файловых систем в Glances
+      - /mnt/hdd1:/mnt/hdd1:ro
+      - /mnt/hdd2:/mnt/hdd2:ro
     pid: "host"  # Host PID namespace for accurate stats / Пространство PID хоста для точной статистики
     environment:
       - GLANCES_OPT=-w  # Web mode / Веб-режим

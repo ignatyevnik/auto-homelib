@@ -1,0 +1,15 @@
+[Unit]
+Description=HomeLab Hardware API (CPU/GPU/disks for the dashboard)
+After=network.target
+
+[Service]
+Type=simple
+User=malkavlib
+WorkingDirectory=/opt/homelab
+ExecStart=/usr/bin/python3 /opt/homelab/hardware-api.py
+Environment=PYTHONUNBUFFERED=1
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#eef3f8">
+    <meta name="theme-color" content="#080e18">
     <title>HomeLab • Offline Library</title>
     <script>
         // Тема применяется до отрисовки, чтобы не было вспышки светлого фона.
@@ -22,42 +22,43 @@
     <style>
 /* ==================== THEMES / ТЕМЫ ==================== */
 :root {
-    color-scheme: light;
+    color-scheme: dark;
     --font-body: 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
     --font-display: var(--font-body);
 
-    --bg: #eef3f8;
+    --bg: #080e18;
     --bg-image:
-        radial-gradient(900px 420px at 88% -10%, #dff1ff 0%, transparent 62%),
-        linear-gradient(180deg, #f8fbfe 0%, #e9f0f7 100%);
-    --text: #1f2a37;
-    --muted: #5b6b7c;
+        radial-gradient(1000px 500px at 88% -10%, rgba(45, 120, 220, 0.20) 0%, transparent 62%),
+        radial-gradient(800px 400px at 0% 100%, rgba(24, 90, 160, 0.14) 0%, transparent 60%),
+        linear-gradient(180deg, #0c1422 0%, #070c15 100%);
+    --text: #dbe7f5;
+    --muted: #8aa0bb;
 
-    --accent: #0b74d1;
-    --accent-2: #00a88f;
-    --accent-soft: rgba(11, 116, 209, 0.10);
-    --on-accent: #ffffff;
+    --accent: #4da3ff;
+    --accent-2: #38d6b0;
+    --accent-soft: rgba(77, 163, 255, 0.14);
+    --on-accent: #06111f;
 
-    --card-bg: #ffffff;
-    --card-border: #dbe4ee;
-    --card-shadow: 0 10px 24px rgba(31, 42, 55, 0.07);
-    --header-bg: #ffffff;
-    --header-border: #dbe4ee;
-    --header-glow: 0 12px 30px rgba(11, 116, 209, 0.08);
+    --card-bg: #111b2c;
+    --card-border: #22324a;
+    --card-shadow: 0 10px 24px rgba(0, 0, 0, 0.28);
+    --header-bg: #0f1a2b;
+    --header-border: #22324a;
+    --header-glow: 0 12px 30px rgba(20, 80, 160, 0.18);
 
-    --title: #0b74d1;
-    --title-shadow: none;
+    --title: #8cc8ff;
+    --title-shadow: 0 0 18px rgba(77, 163, 255, 0.25);
     --title-letter: 0.05em;
     --skew: 0deg;
 
-    --badge-bg: #f3f7fb;
-    --badge-border: #dbe4ee;
-    --progress-bg: #e8eef6;
-    --progress-fill: linear-gradient(90deg, #0b74d1, #49b8ff);
-    --warning-fill: linear-gradient(90deg, #d99a00, #ffd166);
-    --critical-fill: linear-gradient(90deg, #d64545, #ff7a7a);
-    --ok: #0a9f6e;
-    --danger: #d64545;
+    --badge-bg: #0c1728;
+    --badge-border: #22324a;
+    --progress-bg: #0a1524;
+    --progress-fill: linear-gradient(90deg, #2f7fd6, #63c1ff);
+    --warning-fill: linear-gradient(90deg, #b8860b, #f0c14b);
+    --critical-fill: linear-gradient(90deg, #b33a3a, #ff6b6b);
+    --ok: #39d98a;
+    --danger: #ff6b6b;
 
     --radius: 14px;
     --radius-sm: 10px;
@@ -66,14 +67,14 @@
     --dot-rotate: 0deg;
 
     --card-deco: "";
-    --card-deco-color: #cfe0f5;
+    --card-deco-color: #29405e;
     --service-deco: "";
     --header-ornament: "";
     --map-height: clamp(280px, 52vh, 420px);
 }
 
 :root[data-theme="keenetic"] {
-    color-scheme: light;
+    color-scheme: dark;
 }
 
 :root[data-theme="mechanicus"] {
@@ -512,6 +513,57 @@ h1 {
     overflow-wrap: anywhere;
 }
 
+/* ==================== STORAGE / ДИСКИ ==================== */
+.storage-card {
+    grid-column: 1 / -1;
+}
+
+.disk-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+    gap: 14px 22px;
+}
+
+.disk-item {
+    min-width: 0;
+}
+
+.disk-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 10px;
+    margin-bottom: 6px;
+}
+
+.disk-name {
+    color: var(--accent);
+    font-weight: 700;
+    font-size: clamp(0.78rem, 1.4vw, 0.9rem);
+    overflow-wrap: anywhere;
+}
+
+.disk-mount {
+    display: block;
+    margin-top: 2px;
+    color: var(--muted);
+    font-size: 0.62rem;
+    font-weight: 400;
+    letter-spacing: 0.02em;
+}
+
+.disk-value {
+    color: var(--muted);
+    font-size: clamp(0.66rem, 1.2vw, 0.75rem);
+    white-space: nowrap;
+}
+
+.disk-empty {
+    color: var(--muted);
+    font-size: 0.8rem;
+}
+
 /* ==================== SERVICE CARDS / СЕРВИСЫ ==================== */
 .service-card {
     position: relative;
@@ -913,11 +965,14 @@ h1 {
                 <div class="metric">
                     <div class="metric-header">
                         <span>⚡ GPU</span>
-                        <span class="metric-value" id="gpu-mem">—</span>
+                        <span class="metric-value" id="gpu-usage">—%</span>
+                    </div>
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="gpu-bar" style="width: 0%"></div>
                     </div>
                     <div class="hardware-detail">
                         <span id="gpu-name">—</span><br>
-                        <span id="gpu-freq">—</span> • <span id="gpu-temp">—</span>
+                        <span id="gpu-mem">—</span> • <span id="gpu-temp">—</span>
                     </div>
                 </div>
                 
@@ -959,6 +1014,17 @@ h1 {
                 </div>
                 <div style="margin-top: 20px;">
                     <a href="/monitor/" class="monitor-link">→ <span data-i18n="fullMonitor">РИТУАЛ МОНИТОРИНГА</span></a>
+                </div>
+            </div>
+
+            <!-- Диски -->
+            <div class="card storage-card">
+                <div class="card-title">
+                    <span class="chaos-star">💽</span>
+                    <span data-i18n="storage">ХРАНИЛИЩЕ</span>
+                </div>
+                <div id="disks-container" class="disk-grid">
+                    <div class="disk-empty">—</div>
                 </div>
             </div>
         </div>
@@ -1089,6 +1155,7 @@ h1 {
                 os: 'ОС',
                 uptime: 'АПТАЙМ',
                 status: 'СТАТУС СЕРВИСОВ',
+                storage: 'ХРАНИЛИЩЕ',
                 fullMonitor: 'МОНИТОРИНГ',
                 offlineMaps: 'Оффлайн-карты',
                 operations: 'операций',
@@ -1107,6 +1174,7 @@ h1 {
                 os: 'OS',
                 uptime: 'UPTIME',
                 status: 'SERVICE STATUS',
+                storage: 'STORAGE',
                 fullMonitor: 'MONITORING',
                 offlineMaps: 'Offline maps',
                 operations: 'operations',
@@ -1150,7 +1218,7 @@ h1 {
         // ==================== ПЕРЕКЛЮЧЕНИЕ ТЕМ ====================
         const THEMES = ['keenetic', 'mechanicus', 'matrix'];
         const THEME_COLORS = {
-            keenetic: '#eef3f8',
+            keenetic: '#080e18',
             mechanicus: '#120d0b',
             matrix: '#000000'
         };
@@ -1185,23 +1253,6 @@ h1 {
             const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
             const i = Math.floor(Math.log(bytes) / Math.log(k));
             return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
-        }
-        
-        function formatUptime(seconds) {
-            if (!seconds || seconds === 0) return '—';
-            const days = Math.floor(seconds / 86400);
-            const hours = Math.floor((seconds % 86400) / 3600);
-            const minutes = Math.floor((seconds % 3600) / 60);
-            
-            if (currentLang === 'ru') {
-                if (days > 0) return `${days}д ${hours}ч`;
-                if (hours > 0) return `${hours}ч ${minutes}м`;
-                return `${minutes}м`;
-            } else {
-                if (days > 0) return `${days}d ${hours}h`;
-                if (hours > 0) return `${hours}h ${minutes}m`;
-                return `${minutes}m`;
-            }
         }
         
         // ==================== СТАТУС СЕРВИСОВ ====================
@@ -1247,85 +1298,247 @@ h1 {
         }
         
         // ==================== МОНИТОРИНГ ====================
-        async function fetchSystemData() {
+        async function getJSON(url, timeoutMs = 3000) {
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), timeoutMs);
             try {
-                const cpuRes = await fetch('/api/glances/cpu');
-                const cpuData = await cpuRes.json();
-                const cpuUsage = cpuData.total?.toFixed(1) || '—';
-                document.getElementById('cpu-usage').textContent = `${cpuUsage}%`;
-                const cpuBar = document.getElementById('cpu-bar');
-                cpuBar.style.width = `${cpuUsage}%`;
-                cpuBar.classList.toggle('warning', cpuUsage > 70);
-                cpuBar.classList.toggle('critical', cpuUsage > 90);
-                
-                const sysRes = await fetch('/api/glances/system');
-                const sysData = await sysRes.json();
-                document.getElementById('os-name').textContent = 
-                    `${sysData.linux_distro || 'Linux'} ${sysData.platform_version || ''}`;
-                
-                const memRes = await fetch('/api/glances/mem');
-                const memData = await memRes.json();
-                const ramPercent = memData.percent || 0;
-                document.getElementById('ram-usage').textContent = 
-                    `${formatBytes(memData.used || 0)} / ${formatBytes(memData.total || 0)}`;
-                const ramBar = document.getElementById('ram-bar');
-                ramBar.style.width = `${ramPercent}%`;
-                ramBar.classList.toggle('warning', ramPercent > 70);
-                ramBar.classList.toggle('critical', ramPercent > 90);
-                
-                const loadRes = await fetch('/api/glances/load');
-                const loadData = await loadRes.json();
-                document.getElementById('load-avg').textContent = 
-                    `${loadData.min1?.toFixed(2) || '—'} / ${loadData.min5?.toFixed(2) || '—'} / ${loadData.min15?.toFixed(2) || '—'}`;
-                
-                const uptimeRes = await fetch('/api/glances/uptime');
-                const uptimeSec = await uptimeRes.text();
-                document.getElementById('uptime').textContent = formatUptime(parseInt(uptimeSec) || 0);
-                
-                try {
-                    const sensRes = await fetch('/api/glances/sensors');
-                    const sensData = await sensRes.json();
-                    const cpuTemp = sensData.find(s => 
-                        s.label?.includes('Core') || s.label?.includes('Package') || s.type === 'temperature_core'
-                    );
-                    if (cpuTemp) document.getElementById('cpu-temp').textContent = `${cpuTemp.value}°C`;
-                    const gpuTemp = sensData.find(s => 
-                        s.label?.includes('GPU') || s.type === 'temperature_gpu'
-                    );
-                    if (gpuTemp) document.getElementById('gpu-temp').textContent = `${gpuTemp.value}°C`;
-                } catch (e) {}
-                
-                // Реальные CPU/GPU берём из hardware-api (:8089, systemd),
-                // если он доступен. Иначе оставляем прочерки, а не выдуманные данные.
-                try {
-                    const hwController = new AbortController();
-                    const hwTimeout = setTimeout(() => hwController.abort(), 2000);
-                    const hwRes = await fetch(`${PROTOCOL}//${HOST}:8089/api/hardware`, { signal: hwController.signal });
-                    clearTimeout(hwTimeout);
-                    const hw = await hwRes.json();
-                    if (hw.cpu && hw.cpu.model) {
-                        document.getElementById('cpu-model').textContent = hw.cpu.model;
-                    }
-                    if (hw.cpu && hw.cpu.cores) {
-                        document.getElementById('cpu-cores').textContent =
-                            `${hw.cpu.cores} ${currentLang === 'ru' ? 'ядер' : 'cores'}`;
-                    }
-                    if (hw.gpu && hw.gpu.name) {
-                        document.getElementById('gpu-name').textContent = hw.gpu.name;
-                    }
-                    if (hw.gpu && hw.gpu.memory) {
-                        document.getElementById('gpu-mem').textContent = hw.gpu.memory;
-                    }
-                } catch (e) {
-                    // hardware-api опционален — ничего не делаем.
-                }
-                
-                document.getElementById('update-time').textContent = 
-                    new Date().toLocaleTimeString(currentLang === 'ru' ? 'ru-RU' : 'en-US', { hour: '2-digit', minute: '2-digit' });
-                
+                const response = await fetch(url, { signal: controller.signal, cache: 'no-store' });
+                if (!response.ok) return null;
+                return await response.json();
             } catch (error) {
-                console.error('Ошибка загрузки системных данных:', error);
+                return null;
+            } finally {
+                clearTimeout(timer);
             }
+        }
+
+        function setPercentBar(barId, value) {
+            const bar = document.getElementById(barId);
+            const numeric = (value === null || value === undefined || value === '')
+                ? NaN
+                : Number(value);
+            const safe = Number.isFinite(numeric) ? Math.max(0, Math.min(100, numeric)) : 0;
+            if (bar) {
+                bar.style.width = `${safe}%`;
+                bar.classList.toggle('warning', safe > 70 && safe <= 90);
+                bar.classList.toggle('critical', safe > 90);
+            }
+            return Number.isFinite(numeric) ? safe : null;
+        }
+
+        const DISK_LABELS = {
+            '/': { ru: 'Система', en: 'System' },
+            '/mnt/hdd1': { ru: 'HDD1', en: 'HDD1' },
+            '/mnt/hdd2': { ru: 'HDD2', en: 'HDD2' }
+        };
+        const DISK_SKIP_FS = new Set([
+            'tmpfs', 'devtmpfs', 'overlay', 'squashfs', 'proc', 'sysfs',
+            'cgroup', 'cgroup2', 'devpts', 'mqueue', 'debugfs', 'tracefs',
+            'securityfs', 'pstore', 'bpf', 'configfs', 'fusectl',
+            'hugetlbfs', 'autofs', 'binfmt_misc', 'nsfs', 'ramfs'
+        ]);
+
+        function normalizeDisks(disks) {
+            if (!Array.isArray(disks)) return [];
+            const preferred = ['/', '/mnt/hdd1', '/mnt/hdd2'];
+            const byMount = new Map();
+            disks.forEach(disk => {
+                const mount = disk && (disk.mnt_point || disk.mount);
+                if (mount) byMount.set(mount, disk);
+            });
+            const ordered = preferred.map(mount => byMount.get(mount)).filter(Boolean);
+            if (ordered.length) return ordered;
+            return disks
+                .filter(disk => disk && Number(disk.size) > 0 && !DISK_SKIP_FS.has(String(disk.fs_type || '')))
+                .slice(0, 4);
+        }
+
+        function renderDisks(rawDisks) {
+            const container = document.getElementById('disks-container');
+            if (!container) return;
+            const disks = normalizeDisks(rawDisks);
+            if (!disks.length) {
+                container.innerHTML = '<div class="disk-empty">—</div>';
+                return;
+            }
+
+            container.textContent = '';
+            disks.forEach(disk => {
+                const mount = disk.mnt_point || disk.mount || '—';
+                let percent = Number(disk.percent);
+                if (!Number.isFinite(percent) && Number(disk.size) > 0) {
+                    percent = (Number(disk.used) / Number(disk.size)) * 100;
+                }
+                const safe = Number.isFinite(percent) ? Math.max(0, Math.min(100, percent)) : 0;
+                const labelMap = DISK_LABELS[mount];
+                const label = labelMap ? (labelMap[currentLang] || labelMap.ru) : mount;
+
+                const item = document.createElement('div');
+                item.className = 'disk-item';
+
+                const head = document.createElement('div');
+                head.className = 'disk-head';
+
+                const name = document.createElement('span');
+                name.className = 'disk-name';
+                name.textContent = label;
+                if (label !== mount) {
+                    const mountEl = document.createElement('span');
+                    mountEl.className = 'disk-mount';
+                    mountEl.textContent = mount;
+                    name.appendChild(mountEl);
+                }
+
+                const value = document.createElement('span');
+                value.className = 'disk-value';
+                value.textContent = `${formatBytes(disk.used || 0)} / ${formatBytes(disk.size || 0)} • ${safe.toFixed(0)}%`;
+
+                const bar = document.createElement('div');
+                bar.className = 'progress-bar';
+                const fill = document.createElement('div');
+                fill.className = 'progress-fill';
+                fill.style.width = `${safe}%`;
+                fill.classList.toggle('warning', safe > 70 && safe <= 90);
+                fill.classList.toggle('critical', safe > 90);
+                bar.appendChild(fill);
+
+                head.appendChild(name);
+                head.appendChild(value);
+                item.appendChild(head);
+                item.appendChild(bar);
+                container.appendChild(item);
+            });
+        }
+
+        async function fetchSystemData() {
+            const [cpuData, memData, loadData, sysData, sensors, gpuList, fsData] = await Promise.all([
+                getJSON('/api/glances/cpu'),
+                getJSON('/api/glances/mem'),
+                getJSON('/api/glances/load'),
+                getJSON('/api/glances/system'),
+                getJSON('/api/glances/sensors'),
+                getJSON('/api/glances/gpu'),
+                getJSON('/api/glances/fs')
+            ]);
+
+            // Glances 4 отдаёт uptime как JSON-строку.
+            let uptimeText = '—';
+            try {
+                const response = await fetch('/api/glances/uptime', { cache: 'no-store' });
+                if (response.ok) {
+                    const raw = (await response.text()).trim();
+                    try {
+                        uptimeText = JSON.parse(raw);
+                    } catch (e) {
+                        uptimeText = raw.replace(/^"|"$/g, '');
+                    }
+                }
+            } catch (e) {}
+            if (typeof uptimeText !== 'string' || !uptimeText) uptimeText = '—';
+            document.getElementById('uptime').textContent = uptimeText;
+
+            // CPU
+            if (cpuData) {
+                const usage = setPercentBar('cpu-bar', cpuData.total);
+                document.getElementById('cpu-usage').textContent =
+                    usage === null ? '—' : `${usage.toFixed(1)}%`;
+                if (cpuData.cpucore) {
+                    document.getElementById('cpu-cores').textContent =
+                        `${cpuData.cpucore} ${currentLang === 'ru' ? 'яд.' : 'cores'}`;
+                }
+            } else {
+                document.getElementById('cpu-usage').textContent = '—';
+                setPercentBar('cpu-bar', 0);
+            }
+
+            // OS
+            if (sysData) {
+                document.getElementById('os-name').textContent =
+                    sysData.hr_name ||
+                    [sysData.linux_distro, sysData.os_version].filter(Boolean).join(' ') ||
+                    'Linux';
+            }
+
+            // RAM
+            if (memData) {
+                const ramPercent = setPercentBar('ram-bar', memData.percent);
+                document.getElementById('ram-usage').textContent =
+                    `${formatBytes(memData.used || 0)} / ${formatBytes(memData.total || 0)}` +
+                    (ramPercent === null ? '' : ` • ${ramPercent.toFixed(0)}%`);
+            } else {
+                document.getElementById('ram-usage').textContent = '— / —';
+                setPercentBar('ram-bar', 0);
+            }
+
+            // LOAD
+            document.getElementById('load-avg').textContent = loadData
+                ? `${Number(loadData.min1 || 0).toFixed(2)} / ${Number(loadData.min5 || 0).toFixed(2)} / ${Number(loadData.min15 || 0).toFixed(2)}`
+                : '—';
+
+            // CPU temperature: максимум из Core/Package
+            if (Array.isArray(sensors)) {
+                const temps = sensors
+                    .filter(sensor => sensor && (
+                        sensor.type === 'temperature_core' ||
+                        /core|package|cpu/i.test(sensor.label || '')
+                    ))
+                    .map(sensor => Number(sensor.value))
+                    .filter(Number.isFinite);
+                if (temps.length) {
+                    document.getElementById('cpu-temp').textContent = `${Math.max(...temps).toFixed(0)}°C`;
+                }
+            }
+
+            // Hardware API: модель CPU и резервные данные по GPU/дискам
+            const hw = await getJSON(`${PROTOCOL}//${HOST}:8089/api/hardware`, 2500);
+            if (hw && hw.cpu) {
+                if (hw.cpu.model) document.getElementById('cpu-model').textContent = hw.cpu.model;
+                if (hw.cpu.cores) {
+                    document.getElementById('cpu-cores').textContent =
+                        `${hw.cpu.cores} ${currentLang === 'ru' ? 'яд.' : 'cores'}`;
+                }
+            }
+
+            // GPU: сначала Glances, затем hardware-api на хосте
+            const gpu = Array.isArray(gpuList) && gpuList.length ? gpuList[0] : null;
+            let gpuUsage = gpu && gpu.proc != null ? Number(gpu.proc) : null;
+            let gpuMemPercent = gpu && gpu.mem != null ? Number(gpu.mem) : null;
+            let gpuTemp = gpu && gpu.temperature != null ? Number(gpu.temperature) : null;
+            let gpuName = gpu && gpu.name ? gpu.name : null;
+            let gpuMemory = null;
+            if (hw && hw.gpu) {
+                if (!Number.isFinite(gpuUsage) && hw.gpu.utilization != null) {
+                    gpuUsage = Number(hw.gpu.utilization);
+                }
+                if (!Number.isFinite(gpuMemPercent) && hw.gpu.memory_used_percent != null) {
+                    gpuMemPercent = Number(hw.gpu.memory_used_percent);
+                }
+                if (!Number.isFinite(gpuTemp) && hw.gpu.temperature != null) {
+                    gpuTemp = Number(hw.gpu.temperature);
+                }
+                if (!gpuName && hw.gpu.name) gpuName = hw.gpu.name;
+                if (hw.gpu.memory) gpuMemory = hw.gpu.memory;
+            }
+            const gpuBarValue = setPercentBar('gpu-bar', gpuUsage);
+            document.getElementById('gpu-usage').textContent =
+                gpuBarValue === null ? '—' : `${gpuBarValue.toFixed(1)}%`;
+            document.getElementById('gpu-name').textContent = gpuName || '—';
+            const memParts = [];
+            if (gpuMemory) memParts.push(gpuMemory);
+            if (Number.isFinite(gpuMemPercent)) memParts.push(`${gpuMemPercent.toFixed(0)}% VRAM`);
+            document.getElementById('gpu-mem').textContent = memParts.length ? memParts.join(' • ') : '—';
+            document.getElementById('gpu-temp').textContent =
+                Number.isFinite(gpuTemp) && gpuTemp > 0 ? `${gpuTemp.toFixed(0)}°C` : '—';
+
+            // Диски: hardware-api работает на хосте и видит реальные HDD.
+            // Glances в контейнере видит только свои mounts, поэтому он — резерв.
+            const disks = (hw && Array.isArray(hw.disks) && hw.disks.length)
+                ? hw.disks
+                : (Array.isArray(fsData) ? fsData : []);
+            renderDisks(disks);
+
+            document.getElementById('update-time').textContent =
+                new Date().toLocaleTimeString(currentLang === 'ru' ? 'ru-RU' : 'en-US', { hour: '2-digit', minute: '2-digit' });
         }
         
         // ==================== ЗАПУСК ====================

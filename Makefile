@@ -9,9 +9,10 @@ COMPOSE      ?= docker compose
 SERVER_IP    ?= 192.168.1.46
 WEB_PORT     ?= 24
 SERVICE      ?=
+PHOTOS_COMPOSE = $(COMPOSE) --env-file .env.immich -f docker-compose.photos.yml
 
 .PHONY: help install start stop restart logs status fix-perms test-network \
-        maps-doctor maps-status clean
+        maps-doctor maps-status hardware-api photos-up photos-down photos-logs clean
 
 help:
 	@echo "HomeLab — команды управления"
@@ -26,6 +27,10 @@ help:
 	@echo "  make test-network  проверить доступность порта $(WEB_PORT)"
 	@echo "  make maps-doctor   диагностика оффлайн-карт"
 	@echo "  make maps-status   быстрый статус TileServer и стиля"
+	@echo "  make hardware-api  установить/обновить hardware-api (CPU/GPU/диски)"
+	@echo "  make photos-up     запустить Immich (нужен .env.immich)"
+	@echo "  make photos-down   остановить Immich"
+	@echo "  make photos-logs   логи Immich"
 	@echo "  make clean         очистить неиспользуемые образы Docker"
 	@echo ""
 	@echo "Примеры:"
@@ -91,6 +96,26 @@ maps-status:
 	@printf "tilejson:    "; curl -s -o /dev/null -w "%{http_code}\n" --max-time 3 "http://localhost:$(WEB_PORT)/data/northwestern.json" || true
 	@echo ""
 	@docker logs homelib-tileserver --tail 20 2>&1 | tail -20 || true
+
+hardware-api:
+	@echo "== hardware-api =="
+	@sudo mkdir -p /opt/homelab
+	@sudo cp scripts/hardware-api.py /opt/homelab/hardware-api.py
+	@sudo cp scripts/hardware-api.service /etc/systemd/system/hardware-api.service
+	@sudo systemctl daemon-reload
+	@sudo systemctl enable --now hardware-api
+	@sudo systemctl restart hardware-api
+	@curl -s http://localhost:8089/api/hardware | head -c 500; echo
+
+photos-up:
+	@test -f .env.immich || (echo "Нет .env.immich. Сначала: cp .env.immich.example .env.immich && nano .env.immich"; exit 1)
+	@$(PHOTOS_COMPOSE) up -d
+
+photos-down:
+	@$(PHOTOS_COMPOSE) down
+
+photos-logs:
+	@$(PHOTOS_COMPOSE) logs -f --tail=100
 
 clean:
 	@echo "== Очистка Docker =="

@@ -1,9 +1,12 @@
 auto-homelib/
 ├── docker-compose.yml
+├── docker-compose.photos.yml     # опциональный Immich
 ├── .env.example
+├── .env.immich.example
 ├── Makefile
 ├── README.md
 ├── MAPS.md
+├── PHOTOS.md
 ├── NEXT_STEPS.md
 ├── nginx/
 │   ├── nginx.conf
@@ -22,6 +25,8 @@ auto-homelib/
 │   ├── fix_permissions.sh
 │   ├── add_books.sh
 │   ├── maps-doctor.sh
+│   ├── hardware-api.py
+│   ├── hardware-api.service
 │   └── ...
 ├── navidrome/          # runtime-данные, НЕ коммитить
 ├── diagnosis.sh

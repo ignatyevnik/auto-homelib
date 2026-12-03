@@ -61,7 +61,7 @@ Most of the files contain tips or what is it about.
 | **Kiwix** | Офлайн-энциклопедия (Wikipedia) | 8084 | — |
 | **TileServer-GL** | Офлайн-карты | 8085 | — |
 | **CyberChef** | Анализ данных | 8087 | — |
-| **Hardware API** | Информация о железе | 8089 | — |
+| **Hardware API** | CPU/GPU/диски для дашборда | 8089 | — |
 | **Navidrome** | Музыкальный сервер | 8090 | `admin / homelib2024` |
 | **Open WebUI** | Веб-интерфейс для локального ИИ | 8091 | первый юзер = админ |
 | **Glances** | Системный мониторинг | 61208 | — |
@@ -199,61 +199,27 @@ docker run -d \
 
 ### 10. Hardware API (systemd-сервис)
 
+Скрипт и unit-файл лежат в репозитории: [`scripts/hardware-api.py`](scripts/hardware-api.py) и [`scripts/hardware-api.service`](scripts/hardware-api.service). API отдаёт модель CPU, загрузку/память/температуру GPU через `nvidia-smi` и заполненность дисков.
+
 ```bash
 sudo mkdir -p /opt/homelab
-sudo tee /opt/homelab/hardware-api.py > /dev/null << 'EOF'
-#!/usr/bin/env python3
-from http.server import HTTPServer, BaseHTTPRequestHandler
-import json, subprocess
+sudo cp scripts/hardware-api.py /opt/homelab/hardware-api.py
+sudo cp scripts/hardware-api.service /etc/systemd/system/hardware-api.service
 
-class HardwareHandler(BaseHTTPRequestHandler):
-    def do_OPTIONS(self):
-        self.send_response(200)
-        self.send_header('Access-Control-Allow-Origin', '*')
-        self.send_header('Access-Control-Allow-Methods', 'GET, OPTIONS')
-        self.send_header('Access-Control-Allow-Headers', 'Content-Type')
-        self.end_headers()
-    def do_GET(self):
-        if self.path == '/api/hardware':
-            data = self.get_hardware_info()
-            self.send_response(200)
-            self.send_header('Content-Type', 'application/json')
-            self.send_header('Access-Control-Allow-Origin', '*')
-            self.end_headers()
-            self.wfile.write(json.dumps(data, ensure_ascii=False).encode())
-        else:
-            self.send_response(404)
-            self.send_header('Access-Control-Allow-Origin', '*')
-            self.end_headers()
-    def get_hardware_info(self):
-        cpu = subprocess.getoutput("lscpu | grep 'Model name' | cut -d':' -f2 | xargs")
-        cores = subprocess.getoutput("nproc")
-        gpu = subprocess.getoutput("lspci | grep -E 'VGA|3D|Display' | head -1 | cut -d':' -f3 | xargs")
-        return {"cpu": {"model": cpu or "—", "cores": cores or "—"},
-                "gpu": {"name": gpu or "—", "memory": "—"}}
-
-if __name__ == '__main__':
-    HTTPServer(('0.0.0.0', 8089), HardwareHandler).serve_forever()
-EOF
-
-sudo tee /etc/systemd/system/hardware-api.service > /dev/null << 'EOF'
-[Unit]
-Description=Hardware Info API
-After=network.target
-[Service]
-Type=simple
-User=malkavlib
-WorkingDirectory=/opt/homelab
-ExecStart=python3 /opt/homelab/hardware-api.py
-Restart=always
-RestartSec=5
-[Install]
-WantedBy=multi-user.target
-EOF
+# Если ваше имя пользователя не malkavlib — поправьте User= в unit-файле:
+# sudo nano /etc/systemd/system/hardware-api.service
 
 sudo systemctl daemon-reload
 sudo systemctl enable --now hardware-api
+curl http://localhost:8089/api/health
 curl http://localhost:8089/api/hardware
+```
+
+Если сервис уже был установлен старой версией — просто замените файл и перезапустите:
+
+```bash
+sudo cp scripts/hardware-api.py /opt/homelab/hardware-api.py
+sudo systemctl restart hardware-api
 ```
 
 ### 11. Проверка доступа
@@ -475,6 +441,19 @@ curl -sI http://127.0.0.1:24/maps/styles/northwestern/style.json
 - `https://download.geofabrik.de/russia/` — OSM PBF по регионам (собрать через tilemaker)
 - `https://maps.protomaps.com/builds/` — готовые PMTiles
 - `https://data.maptiler.com/` — MBTiles (платно)
+
+### 📷 Фотографии (Immich, опционально)
+
+Да, фотобиблиотеку можно поставить. Для домашнего сервера удобнее всего **Immich**: мобильная автозагрузка, лица, поиск, альбомы. Он вынесен в отдельный стек и не запускается вместе с основным:
+
+```bash
+cp .env.immich.example .env.immich
+nano .env.immich
+
+docker compose --env-file .env.immich -f docker-compose.photos.yml up -d
+```
+
+Оригиналы — на HDD1 (`/mnt/hdd1/docker/photos`), база — на HDD2. Подробности, ресурсы, бэкап и ограничения: [PHOTOS.md](PHOTOS.md).
 
 ### 🎓 DevAcademy (офлайн-курсы)
 
@@ -779,16 +758,35 @@ docker compose up -d --remove-orphans
 | **Ollama API** | `http://192.168.1.46:11434/` |
 | **Trilium** | `http://192.168.1.46:24/notes/` |
 | **DevAcademy** | `http://192.168.1.46:24/devacademy/` |
+| **Photos (Immich, опционально)** | `http://192.168.1.46:2283/` |
 
 ### 🎨 Темы дашборда
 
 В шапке дашборда есть три кнопки переключения стиля:
 
-1. **Keenetic** — светлая тема в духе Keenetic/Netcraze: белые карточки, синий акцент, скругления.
+1. **Keenetic** — тёмная тема в духе Keenetic/Netcraze: тёмно-синие карточки, синий акцент, скругления; не бьёт по глазам ночью.
 2. **Mechanicus** — Warhammer 40k, Adeptus Mechanicus: тёмный фон, красный/латунный акцент, шестерни и свечение.
 3. **Matrix** — чёрный терминал с зелёным неоном и сканлайнами.
 
 Выбор сохраняется в `localStorage` браузера (`homelab-theme`) и не сбрасывается при перезагрузке. На телефоне тема переключается отдельной строкой из трёх кнопок, шрифты и сетка карточек адаптируются под ширину экрана.
+
+### 📊 Мониторинг CPU / GPU / RAM / дисков
+
+- CPU, RAM, LOAD и uptime берутся из Glances (`/api/glances/...`).
+- GPU (загрузка, VRAM, температура) и заполненность `/`, `/mnt/hdd1`, `/mnt/hdd2` — из `hardware-api` на хосте (`:8089`).
+- Если GPU показывает `—`, проверьте `nvidia-smi` на хосте и что `hardware-api` обновлён/перезапущен:
+
+```bash
+nvidia-smi
+sudo systemctl status hardware-api
+curl -s http://localhost:8089/api/hardware
+```
+
+Установка/обновление API:
+
+```bash
+make hardware-api
+```
 
 ---
 
@@ -851,6 +849,9 @@ nano .env    # SERVER_IP и FILEBROWSER_PASSWORD
 
 ## 📝 Changelog (значимые изменения)
 
+- **v3.4** — Keenetic-тема стала тёмной; мониторинг CPU/GPU/RAM/LOAD и заполненности дисков на дашборде
+- **v3.4** — `hardware-api` отдаёт GPU (`nvidia-smi`) и диски; `scripts/hardware-api.py` + systemd unit
+- **v3.4** — Опциональный стек Immich для фотографий (`docker-compose.photos.yml`, `PHOTOS.md`)
 - **v3.3** — Три темы дашборда (Keenetic / Adeptus Mechanicus / Matrix) с переключателем в шапке и сохранением выбора
 - **v3.3** — Адаптивка: нормальные размеры шрифтов и сетки на телефоне, перенос шапки, touch-friendly кнопки, карта высотой от viewport
 - **v3.2** — Убран Kanboard (данные на `/mnt/hdd2/docker/kanboard` не удаляются, сервис просто отключён)
@@ -879,4 +880,4 @@ nano .env    # SERVER_IP и FILEBROWSER_PASSWORD
 
 **Автор:** [@ignatyevnik](https://github.com/ignatyevnik)  
 **Обновлено:** декабрь 2026  
-**Версия:** v3.3
+**Версия:** v3.4

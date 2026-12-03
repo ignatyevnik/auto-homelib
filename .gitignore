@@ -2,6 +2,7 @@
 .htpasswd
 .credentials
 .env
+.env.immich
 *.key
 *.pem
 nginx/htpasswd.txt
@@ -31,6 +32,8 @@ docker-compose.override.yml
 logs/
 cache/
 tmp/
+__pycache__/
+*.pyc
 
 # ==== Конфиги и данные с локальными путями ====
 calibre-web/config/*
