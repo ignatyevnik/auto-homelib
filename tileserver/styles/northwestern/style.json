@@ -251,6 +251,58 @@
       }
     },
     {
+      "id": "road-path",
+      "type": "line",
+      "source": "openmaptiles",
+      "source-layer": "transportation",
+      "minzoom": 15,
+      "filter": [
+        "match",
+        [
+          "get",
+          "class"
+        ],
+        [
+          "path",
+          "footway",
+          "pedestrian",
+          "steps",
+          "service",
+          "track",
+          "living_street"
+        ],
+        true,
+        false
+      ],
+      "layout": {
+        "line-cap": "round",
+        "line-join": "round"
+      },
+      "paint": {
+        "line-color": "#6f849e",
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          15,
+          0.35,
+          18,
+          1.0,
+          22,
+          2.0
+        ],
+        "line-dasharray": [
+          2,
+          2
+        ],
+        "line-opacity": 0.9
+      }
+    },
+    {
       "id": "road-secondary",
       "type": "line",
       "source": "openmaptiles",
@@ -440,6 +492,32 @@
           15,
           1
         ]
+      }
+    },
+    {
+      "id": "building-outline",
+      "type": "line",
+      "source": "openmaptiles",
+      "source-layer": "building",
+      "minzoom": 14,
+      "paint": {
+        "line-color": "#3b506b",
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          14,
+          0.25,
+          18,
+          0.8,
+          22,
+          1.4
+        ],
+        "line-opacity": 0.75
       }
     },
     {
