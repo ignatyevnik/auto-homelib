@@ -40,6 +40,12 @@ volumes:
       type: none
       o: bind
       device: /mnt/hdd2/docker/filebrowser
+  devacademy_data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /mnt/hdd2/docker/devacademy
 
 # ==================== SERVICES / СЕРВИСЫ ====================
 services:
@@ -235,6 +241,25 @@ services:
       - ND_SPOTIFY_ENABLED=false               # Офлайн-режим
     ports:
       - "8090:4533"                            # Прямой доступ
+    networks:
+      - homelib-net
+    restart: unless-stopped
+    logging: *default-logging
+
+  # -------------------- DEVACADEMY (LOCAL LMS) / ЛОКАЛЬНАЯ ОБУЧАЮЩАЯ ПЛАТФОРМА --------------------
+  devacademy:
+    image: ghcr.io/ignatyevnik/devacademy-server:latest
+    container_name: homelib-academy
+    user: "1000:1000"
+    environment:
+      - DATA_DIR=/data
+      - COOKIE_SECURE=0
+      # 1 — код подтверждения печатается в docker logs; для писем задайте RESEND_API_KEY и EMAIL_DEV_MODE=0
+      - EMAIL_DEV_MODE=1
+    volumes:
+      - devacademy_data:/data
+    ports:
+      - "8091:3001"
     networks:
       - homelib-net
     restart: unless-stopped
