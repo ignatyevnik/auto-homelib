@@ -12,6 +12,7 @@ auto-homelib/
 ├── nginx/
 │   ├── nginx.conf
 │   ├── dashboard.html
+│   ├── map.html
 │   └── libs/
 │       └── maplibre/
 │           ├── maplibre-gl.js

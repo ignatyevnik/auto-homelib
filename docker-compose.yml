@@ -52,6 +52,7 @@ services:
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./nginx/dashboard.html:/usr/share/nginx/html/index.html:ro
+      - ./nginx/map.html:/usr/share/nginx/html/map.html:ro
       - books_data:/usr/share/nginx/html/books:ro
       # Single source of truth for the local MapLibre build.
       # Единственная копия локальной сборки MapLibre.

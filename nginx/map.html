@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0b0f0c">
+    <title>HomeLab • Карта</title>
+    <link rel="stylesheet" href="/libs/maplibre/maplibre-gl.css">
+    <script src="/libs/maplibre/maplibre-gl.js"></script>
+    <style>
+        html, body { height: 100%; margin: 0; }
+        body {
+            background: #0b0f0c;
+            color: #dbe7f5;
+            font-family: 'Segoe UI', system-ui, -apple-system, Arial, sans-serif;
+            overflow: hidden;
+        }
+        #map {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+        }
+        .topbar {
+            position: fixed;
+            z-index: 10;
+            top: 12px;
+            left: 12px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+            max-width: calc(100vw - 24px);
+        }
+        .topbar a,
+        .topbar span {
+            display: inline-flex;
+            align-items: center;
+            min-height: 38px;
+            padding: 7px 12px;
+            background: rgba(11, 15, 12, 0.9);
+            border: 1px solid #22324a;
+            border-radius: 8px;
+            color: #8cc8ff;
+            font-size: 0.72rem;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            text-decoration: none;
+            text-transform: uppercase;
+            backdrop-filter: blur(4px);
+        }
+        .topbar a:hover {
+            border-color: #4da3ff;
+            background: rgba(77, 163, 255, 0.16);
+        }
+        .topbar .title {
+            color: #dbe7f5;
+            letter-spacing: 0.12em;
+            border-color: #22324a;
+        }
+        .topbar .title b { color: #8cc8ff; }
+        .map-status {
+            position: fixed;
+            z-index: 10;
+            left: 12px;
+            bottom: 12px;
+            max-width: calc(100vw - 24px);
+            padding: 7px 10px;
+            background: rgba(11, 15, 12, 0.9);
+            border: 1px solid #22324a;
+            border-radius: 8px;
+            color: #8aa0bb;
+            font-size: 0.7rem;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+        }
+        .map-status.error {
+            color: #ff6b6b;
+            border-color: #6b2d25;
+        }
+        .maplibregl-ctrl-group {
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        @media (max-width: 600px) {
+            .topbar { top: 8px; left: 8px; gap: 6px; }
+            .topbar a, .topbar span { padding: 6px 9px; font-size: 0.62rem; }
+            .map-status { left: 8px; bottom: 8px; }
+        }
+    </style>
+</head>
+<body>
+    <div id="map"></div>
+
+    <div class="topbar">
+        <span class="title">🗺️ <b>HOMELAB MAP</b></span>
+        <a href="/">← Дашборд</a>
+        <a href="/maps/styles.json" target="_blank" rel="noopener">Стили</a>
+        <a href="/data/northwestern.json" target="_blank" rel="noopener">TileJSON</a>
+    </div>
+
+    <div id="map-status" class="map-status">Загрузка карты…</div>
+
+    <script>
+        (function () {
+            const statusEl = document.getElementById('map-status');
+            const params = new URLSearchParams(window.location.search);
+
+            function numberParam(name, fallback) {
+                const value = Number(params.get(name));
+                return Number.isFinite(value) ? value : fallback;
+            }
+
+            function setStatus(text, isError) {
+                statusEl.textContent = text;
+                statusEl.classList.toggle('error', !!isError);
+            }
+
+            if (typeof maplibregl === 'undefined') {
+                setStatus('MapLibre не загрузился. Проверьте /libs/maplibre/maplibre-gl.js', true);
+                return;
+            }
+
+            const center = [
+                numberParam('lng', 90),
+                numberParam('lat', 60)
+            ];
+            const zoom = numberParam('z', 3);
+
+            const map = new maplibregl.Map({
+                container: 'map',
+                style: '/maps/styles/northwestern/style.json',
+                center: center,
+                zoom: zoom,
+                minZoom: 0,
+                maxZoom: 14,
+                attributionControl: true
+            });
+
+            map.addControl(new maplibregl.NavigationControl({ visualizePitch: false }), 'top-right');
+            map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
+            map.addControl(new maplibregl.FullscreenControl(), 'top-right');
+
+            map.on('load', function () {
+                setStatus('Карта загружена • zoom ' + map.getZoom().toFixed(1));
+                map.resize();
+            });
+
+            map.on('error', function (event) {
+                const error = event && event.error ? event.error : event;
+                console.error('Map error:', error);
+                setStatus('Ошибка загрузки тайлов. Проверьте /maps/styles.json и /data/northwestern.json', true);
+            });
+
+            map.on('moveend', function () {
+                const c = map.getCenter();
+                const next = new URLSearchParams(window.location.search);
+                next.set('lat', c.lat.toFixed(5));
+                next.set('lng', c.lng.toFixed(5));
+                next.set('z', map.getZoom().toFixed(2));
+                window.history.replaceState(null, '', window.location.pathname + '?' + next.toString());
+                setStatus('Карта загружена • zoom ' + map.getZoom().toFixed(1));
+            });
+
+            window.addEventListener('resize', function () {
+                map.resize();
+            });
+        })();
+    </script>
+</body>
+</html>
