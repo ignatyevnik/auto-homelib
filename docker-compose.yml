@@ -256,10 +256,16 @@ services:
       - COOKIE_SECURE=${ACADEMY_COOKIE_SECURE:-0}
       # 1 — код подтверждения печатается в docker logs; для писем задайте RESEND_API_KEY и EMAIL_DEV_MODE=0
       - EMAIL_DEV_MODE=${ACADEMY_EMAIL_DEV_MODE:-1}
+      - EMAIL_TRANSPORT=${ACADEMY_EMAIL_TRANSPORT:-smtp}
       - RESEND_API_KEY=${ACADEMY_RESEND_API_KEY:-}
+      - SMTP_HOST=${ACADEMY_SMTP_HOST:-smtp.resend.com}
+      - SMTP_PORT=${ACADEMY_SMTP_PORT:-465}
+      - SMTP_USER=${ACADEMY_SMTP_USER:-resend}
+      - SMTP_PASS=${ACADEMY_SMTP_PASS:-}
       - MAIL_FROM=${ACADEMY_MAIL_FROM:-DevAcademy <onboarding@resend.dev>}
     volumes:
       - devacademy_data:/data
+      - /mnt/hdd2/docker/devacademy/server:/app/server:ro
     ports:
       - "8091:3001"
     networks:
