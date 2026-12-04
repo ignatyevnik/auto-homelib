@@ -11,13 +11,17 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
+import sqlite3
 import subprocess
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
+from urllib.parse import parse_qs, urlparse
 
 PORT = int(os.environ.get("HARDWARE_API_PORT", "8089"))
+SEARCH_DB = os.environ.get("SEARCH_DB", "/mnt/hdd2/docker/search/search.db")
 DISK_MOUNTS = ("/", "/mnt/hdd1", "/mnt/hdd2")
 
 
@@ -158,6 +162,48 @@ def disk_info() -> list[dict[str, Any]]:
     return disks
 
 
+def search_places(query: str, limit: int = 10) -> list[dict[str, Any]]:
+    """Search the local OSM address/place index built from russia.osm.pbf."""
+    query = query.strip()
+    if not query or not os.path.exists(SEARCH_DB):
+        return []
+
+    tokens = re.findall(r"[\w\-]+", query, flags=re.UNICODE)
+    if not tokens:
+        return []
+    limit = max(1, min(limit, 20))
+    fts_query = " ".join(f"{token}*" for token in tokens)
+
+    try:
+        connection = sqlite3.connect(f"file:{SEARCH_DB}?mode=ro", uri=True, timeout=2)
+        connection.row_factory = sqlite3.Row
+        try:
+            rows = connection.execute(
+                """
+                SELECT p.label, p.name, p.street, p.house, p.city, p.lat, p.lon, p.kind
+                FROM places_fts f
+                JOIN places p ON p.id = f.rowid
+                WHERE places_fts MATCH ?
+                LIMIT ?
+                """,
+                (fts_query, limit),
+            ).fetchall()
+        except sqlite3.OperationalError:
+            rows = connection.execute(
+                """
+                SELECT label, name, street, house, city, lat, lon, kind
+                FROM places
+                WHERE label LIKE ?
+                LIMIT ?
+                """,
+                (f"%{query}%", limit),
+            ).fetchall()
+        return [dict(row) for row in rows]
+    except sqlite3.Error as exc:
+        print(f"search error: {exc}", flush=True)
+        return []
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "HomeLabHardware/1.0"
 
@@ -179,11 +225,22 @@ class Handler(BaseHTTPRequestHandler):
         self._headers(204)
 
     def do_GET(self) -> None:  # noqa: N802
-        if self.path == "/api/health":
+        parsed = urlparse(self.path)
+        if parsed.path == "/api/health":
             self._send({"status": "ok"})
             return
 
-        if self.path.rstrip("/") == "/api/hardware":
+        if parsed.path.rstrip("/") == "/api/search":
+            params = parse_qs(parsed.query)
+            query = (params.get("q") or [""])[0]
+            try:
+                limit = int((params.get("limit") or ["10"])[0])
+            except (TypeError, ValueError):
+                limit = 10
+            self._send({"query": query, "results": search_places(query, limit)})
+            return
+
+        if parsed.path.rstrip("/") == "/api/hardware":
             self._send({
                 "cpu": cpu_info(),
                 "gpu": gpu_info(),

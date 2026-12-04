@@ -585,6 +585,109 @@ h1 {
     box-shadow: var(--card-shadow), 0 0 22px var(--accent-soft);
 }
 
+.printer-live {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    margin-top: 4px;
+    font-family: var(--font-body);
+    font-size: 0.62rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.printer-state {
+    color: var(--accent);
+    font-weight: 700;
+}
+
+.printer-state.offline { color: #ff6b6b; }
+.printer-progress-text { color: var(--text-muted); }
+
+.printer-track {
+    width: 100%;
+    height: 4px;
+    margin: 4px 0 2px;
+    background: var(--badge-bg);
+    border: 1px solid var(--badge-border);
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.printer-progress-bar {
+    width: 0;
+    height: 100%;
+    background: var(--accent);
+    transition: width 0.4s ease;
+}
+
+.printer-temps {
+    color: var(--text-muted);
+    font-family: var(--font-body);
+    font-size: 0.6rem;
+    line-height: 1.4;
+}
+
+.printer-head {
+    display: block;
+    color: inherit;
+    text-decoration: none;
+}
+
+.printer-filename {
+    margin-top: 3px;
+    overflow: hidden;
+    color: var(--text-muted);
+    font-family: var(--font-body);
+    font-size: 0.6rem;
+    line-height: 1.3;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.printer-actions {
+    display: flex;
+    gap: 5px;
+    margin-top: 7px;
+}
+
+.printer-action {
+    flex: 1 1 0;
+    min-height: 28px;
+    padding: 4px 6px;
+    background: var(--badge-bg);
+    border: 1px solid var(--badge-border);
+    border-radius: var(--radius-sm);
+    color: var(--accent);
+    font-family: var(--font-body);
+    font-size: 0.58rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background 0.2s, border-color 0.2s, opacity 0.2s;
+}
+
+.printer-action:hover:not(:disabled) {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+}
+
+.printer-action.danger {
+    color: #ff8b8b;
+}
+
+.printer-action.danger:hover:not(:disabled) {
+    border-color: #8a3a3a;
+    background: rgba(255, 107, 107, 0.12);
+}
+
+.printer-action:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
 .service-card::before {
     content: var(--service-deco);
     position: absolute;
@@ -1150,16 +1253,25 @@ h1 {
             </a>
 
             <!-- 3D printer (Fluidd) — внешний адрес, не через этот сервер -->
-            <a href="http://192.168.1.88/fluidd/" class="service-card" target="_blank" rel="noopener">
-                <div class="service-icon">🖨️</div>
-                <div class="service-name">3D Printer</div>
-                <div class="service-port">192.168.1.88/fluidd</div>
-                <div class="service-note">Fluidd • Klipper</div>
-                <div class="formats">
-                    <span class="format-tag">Fluidd</span>
-                    <span class="format-tag">Klipper</span>
+            <div class="service-card printer-card">
+                <a class="printer-head" href="http://192.168.1.88/fluidd/" target="_blank" rel="noopener">
+                    <div class="service-icon">🖨️</div>
+                    <div class="service-name">3D Printer</div>
+                    <div class="service-port">192.168.1.88/fluidd</div>
+                    <div class="service-note">Fluidd • Klipper</div>
+                </a>
+                <div class="printer-live">
+                    <span id="printer-state" class="printer-state">—</span>
+                    <span id="printer-progress-text" class="printer-progress-text"></span>
                 </div>
-            </a>
+                <div class="printer-track"><div id="printer-progress-bar" class="printer-progress-bar"></div></div>
+                <div class="printer-filename" id="printer-filename"></div>
+                <div class="printer-temps" id="printer-temps">—</div>
+                <div class="printer-actions">
+                    <button type="button" id="printer-pause-btn" class="printer-action" disabled>⏸ Пауза</button>
+                    <button type="button" id="printer-cancel-btn" class="printer-action danger" disabled>✕ Отмена</button>
+                </div>
+            </div>
         </div>
         
         <!-- Карта -->
@@ -1337,6 +1449,135 @@ h1 {
                 }
             }
         }
+
+        // ==================== 3D PRINTER ====================
+        const PRINTER_LABELS = {
+            printing: 'ПЕЧАТЬ',
+            paused: 'ПАУЗА',
+            standby: 'ОЖИДАНИЕ',
+            complete: 'ГОТОВО',
+            cancelled: 'ОТМЕНЕНО',
+            error: 'ОШИБКА'
+        };
+
+        let printerState = 'standby';
+
+        async function refreshPrinter() {
+            const stateEl = document.getElementById('printer-state');
+            const progressEl = document.getElementById('printer-progress-bar');
+            const progressText = document.getElementById('printer-progress-text');
+            const tempsEl = document.getElementById('printer-temps');
+            const filenameEl = document.getElementById('printer-filename');
+            const pauseBtn = document.getElementById('printer-pause-btn');
+            const cancelBtn = document.getElementById('printer-cancel-btn');
+            if (!stateEl || !progressEl || !progressText || !tempsEl) return;
+
+            const data = await getJSON(
+                '/api/printer/printer/objects/query?print_stats&heater_bed&extruder&display_status&virtual_sdcard&fan&toolhead',
+                3000
+            );
+            const status = data && data.result && data.result.status;
+            if (!status) {
+                printerState = 'offline';
+                stateEl.textContent = 'OFFLINE';
+                stateEl.classList.add('offline');
+                progressEl.style.width = '0%';
+                progressText.textContent = '';
+                if (filenameEl) filenameEl.textContent = '';
+                tempsEl.textContent = 'Moonraker недоступен';
+                if (pauseBtn) pauseBtn.disabled = true;
+                if (cancelBtn) cancelBtn.disabled = true;
+                return;
+            }
+
+            const stats = status.print_stats || {};
+            const printState = stats.state || 'standby';
+            printerState = printState;
+            const rawProgress = (status.display_status && status.display_status.progress)
+                ?? (status.virtual_sdcard && status.virtual_sdcard.progress)
+                ?? 0;
+            const progress = Math.max(0, Math.min(100, Number(rawProgress) * 100));
+            const bed = status.heater_bed || {};
+            const extruder = status.extruder || {};
+            const fan = status.fan || {};
+            const toolhead = status.toolhead || {};
+
+            stateEl.textContent = PRINTER_LABELS[printState] || printState.toUpperCase();
+            stateEl.classList.toggle('offline', printState === 'error');
+            progressEl.style.width = `${progress.toFixed(1)}%`;
+
+            let progressLabel = progress > 0 ? `${progress.toFixed(0)}%` : '';
+            const total = Number(stats.total_duration || 0);
+            const printed = Number(stats.print_duration || 0);
+            const remaining = total > printed ? total - printed : 0;
+            if (remaining > 0 && printState === 'printing') {
+                const hours = Math.floor(remaining / 3600);
+                const minutes = Math.round((remaining % 3600) / 60);
+                progressLabel += ` • ~${hours ? hours + 'ч ' : ''}${minutes}м`;
+            }
+            progressText.textContent = progressLabel;
+
+            if (filenameEl) {
+                const filename = stats.filename || '';
+                filenameEl.textContent = filename ? filename.split('/').pop() : '';
+                filenameEl.title = filename;
+            }
+
+            const fanPercent = fan.speed !== undefined && fan.speed !== null
+                ? ` • Вент ${Math.round(Number(fan.speed) * 100)}%`
+                : '';
+            const z = Array.isArray(toolhead.position) ? ` • Z ${Number(toolhead.position[2] || 0).toFixed(2)}` : '';
+            tempsEl.textContent =
+                `Стол ${Number(bed.temperature || 0).toFixed(0)}° / ${Number(bed.target || 0).toFixed(0)}°` +
+                ` • Хотэнд ${Number(extruder.temperature || 0).toFixed(0)}° / ${Number(extruder.target || 0).toFixed(0)}°` +
+                fanPercent + z;
+
+            const canControl = printState === 'printing' || printState === 'paused';
+            if (pauseBtn) {
+                pauseBtn.disabled = !canControl;
+                pauseBtn.textContent = printState === 'paused' ? '▶ Продолжить' : '⏸ Пауза';
+            }
+            if (cancelBtn) cancelBtn.disabled = !canControl;
+        }
+
+        async function printerAction(action) {
+            const stateEl = document.getElementById('printer-state');
+            try {
+                if (stateEl) stateEl.textContent = 'КОМАНДА…';
+                const response = await fetch(`/api/printer/printer/print/${action}`, {
+                    method: 'POST',
+                    cache: 'no-store'
+                });
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                await new Promise(resolve => setTimeout(resolve, 700));
+                await refreshPrinter();
+            } catch (error) {
+                console.error('Printer action failed:', error);
+                if (stateEl) {
+                    stateEl.textContent = 'ОШИБКА КОМАНДЫ';
+                    stateEl.classList.add('offline');
+                }
+            }
+        }
+
+        const printerPauseBtn = document.getElementById('printer-pause-btn');
+        if (printerPauseBtn) {
+            printerPauseBtn.addEventListener('click', function () {
+                printerAction(printerState === 'paused' ? 'resume' : 'pause');
+            });
+        }
+        const printerCancelBtn = document.getElementById('printer-cancel-btn');
+        if (printerCancelBtn) {
+            printerCancelBtn.addEventListener('click', function () {
+                if (window.confirm('Отменить текущую печать?')) {
+                    printerAction('cancel');
+                }
+            });
+        }
+
+        refreshPrinter();
+        setInterval(refreshPrinter, 10000);
+
         
         // ==================== МОНИТОРИНГ ====================
         async function getJSON(url, timeoutMs = 3000) {

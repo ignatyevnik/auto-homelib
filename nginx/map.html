@@ -59,6 +59,82 @@
             border-color: #22324a;
         }
         .topbar .title b { color: #8cc8ff; }
+        .map-search {
+            position: relative;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            min-width: min(360px, calc(100vw - 24px));
+        }
+        .map-search input {
+            flex: 1 1 auto;
+            min-width: 0;
+            height: 38px;
+            padding: 7px 10px;
+            background: rgba(11, 15, 12, 0.92);
+            border: 1px solid #22324a;
+            border-radius: 8px;
+            color: #dbe7f5;
+            font: inherit;
+            font-size: 0.78rem;
+            outline: none;
+        }
+        .map-search input:focus { border-color: #4da3ff; }
+        .map-search button {
+            height: 38px;
+            padding: 0 12px;
+            background: rgba(77, 163, 255, 0.15);
+            border: 1px solid #2f5d8a;
+            border-radius: 8px;
+            color: #8cc8ff;
+            font: inherit;
+            font-size: 0.66rem;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            cursor: pointer;
+        }
+        .map-search button:hover { background: rgba(77, 163, 255, 0.28); }
+        .search-results {
+            position: absolute;
+            top: calc(100% + 5px);
+            left: 0;
+            right: 0;
+            max-height: 45vh;
+            overflow: auto;
+            background: rgba(11, 15, 12, 0.98);
+            border: 1px solid #22324a;
+            border-radius: 8px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+            z-index: 20;
+        }
+        .search-results:empty { display: none; }
+        .search-result {
+            display: block;
+            width: 100%;
+            padding: 9px 11px;
+            background: transparent;
+            border: 0;
+            border-bottom: 1px solid #172235;
+            color: #dbe7f5;
+            font: inherit;
+            font-size: 0.78rem;
+            text-align: left;
+            cursor: pointer;
+        }
+        .search-result:last-child { border-bottom: 0; }
+        .search-result:hover { background: rgba(77, 163, 255, 0.14); }
+        .search-result small {
+            display: block;
+            margin-top: 2px;
+            color: #8aa0bb;
+            font-size: 0.64rem;
+        }
+        .search-empty {
+            padding: 9px 11px;
+            color: #8aa0bb;
+            font-size: 0.72rem;
+        }
         .map-status {
             position: fixed;
             z-index: 10;
@@ -97,6 +173,11 @@
         <a href="/">← Дашборд</a>
         <a href="/maps/styles.json" target="_blank" rel="noopener">Стили</a>
         <a href="/data/northwestern.json" target="_blank" rel="noopener">TileJSON</a>
+        <form id="search-form" class="map-search" autocomplete="off">
+            <input id="search-input" type="search" placeholder="Адрес, улица или место…" aria-label="Поиск по карте">
+            <button type="submit">Найти</button>
+            <div id="search-results" class="search-results"></div>
+        </form>
     </div>
 
     <div id="map-status" class="map-status">Загрузка карты…</div>
@@ -140,6 +221,87 @@
             map.addControl(new maplibregl.NavigationControl({ visualizePitch: false }), 'top-right');
             map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
             map.addControl(new maplibregl.FullscreenControl(), 'top-right');
+
+            const searchForm = document.getElementById('search-form');
+            const searchInput = document.getElementById('search-input');
+            const searchResults = document.getElementById('search-results');
+            const searchProtocol = window.location.protocol;
+            const searchHost = window.location.hostname;
+            let searchMarker = null;
+
+            function closeSearchResults() {
+                searchResults.innerHTML = '';
+            }
+
+            function showSearchMessage(message) {
+                searchResults.innerHTML = '';
+                const empty = document.createElement('div');
+                empty.className = 'search-empty';
+                empty.textContent = message;
+                searchResults.appendChild(empty);
+            }
+
+            async function runSearch(query) {
+                const text = query.trim();
+                if (text.length < 2) {
+                    showSearchMessage('Введите хотя бы 2 символа');
+                    return;
+                }
+                showSearchMessage('Поиск…');
+                try {
+                    const url = `${searchProtocol}//${searchHost}:8089/api/search?q=${encodeURIComponent(text)}&limit=12`;
+                    const response = await fetch(url, { cache: 'no-store' });
+                    if (!response.ok) throw new Error('search http ' + response.status);
+                    const payload = await response.json();
+                    const results = (payload && payload.results) || [];
+                    if (!results.length) {
+                        showSearchMessage('Ничего не найдено');
+                        return;
+                    }
+                    searchResults.innerHTML = '';
+                    for (const result of results) {
+                        const button = document.createElement('button');
+                        button.type = 'button';
+                        button.className = 'search-result';
+                        const label = document.createElement('div');
+                        label.textContent = result.label || result.name || 'Без названия';
+                        const meta = document.createElement('small');
+                        const parts = [];
+                        if (result.kind === 'address') parts.push('адрес');
+                        if (result.city) parts.push(result.city);
+                        parts.push(`${Number(result.lat).toFixed(5)}, ${Number(result.lon).toFixed(5)}`);
+                        meta.textContent = parts.join(' • ');
+                        button.appendChild(label);
+                        button.appendChild(meta);
+                        button.addEventListener('click', function () {
+                            const lon = Number(result.lon);
+                            const lat = Number(result.lat);
+                            if (searchMarker) searchMarker.remove();
+                            searchMarker = new maplibregl.Marker({ color: '#8cc8ff' })
+                                .setLngLat([lon, lat])
+                                .addTo(map);
+                            map.flyTo({
+                                center: [lon, lat],
+                                zoom: Math.max(map.getZoom(), 17),
+                                essential: true
+                            });
+                            closeSearchResults();
+                        });
+                        searchResults.appendChild(button);
+                    }
+                } catch (error) {
+                    console.error('Search error:', error);
+                    showSearchMessage('Поиск недоступен: проверьте hardware-api на :8089');
+                }
+            }
+
+            searchForm.addEventListener('submit', function (event) {
+                event.preventDefault();
+                runSearch(searchInput.value);
+            });
+            searchInput.addEventListener('keydown', function (event) {
+                if (event.key === 'Escape') closeSearchResults();
+            });
 
             map.on('load', function () {
                 setStatus('Карта загружена • zoom ' + map.getZoom().toFixed(1));
