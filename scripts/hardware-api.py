@@ -198,6 +198,16 @@ def search_places(query: str, limit: int = 10) -> list[dict[str, Any]]:
                 """,
                 (f"%{query}%", limit),
             ).fetchall()
+        if not rows:
+            rows = connection.execute(
+                """
+                SELECT label, name, street, house, city, lat, lon, kind
+                FROM places
+                WHERE label LIKE ?
+                LIMIT ?
+                """,
+                (f"%{query}%", limit),
+            ).fetchall()
         return [dict(row) for row in rows]
     except sqlite3.Error as exc:
         print(f"search error: {exc}", flush=True)
