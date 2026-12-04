@@ -250,7 +250,7 @@ services:
   devacademy:
     image: ghcr.io/ignatyevnik/devacademy-server:latest
     container_name: homelib-academy
-    user: "1000:1000"
+    user: "10001:10001"
     environment:
       - DATA_DIR=/data
       - COOKIE_SECURE=${ACADEMY_COOKIE_SECURE:-0}
