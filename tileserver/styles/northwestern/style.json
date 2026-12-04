@@ -10,7 +10,7 @@
   "sources": {
     "openmaptiles": {
       "type": "vector",
-      "url": "mbtiles://{northwestern}"
+      "url": "pmtiles://{northwestern}"
     }
   },
   "layers": [
