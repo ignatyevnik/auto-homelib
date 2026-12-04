@@ -388,6 +388,8 @@ python3 scripts/pmtiles-info.py /mnt/hdd2/docker/pmtiles/russia.pmtiles
 
 Скрипт покажет `tile_type`, зум и `vector_layers`. Для OpenMapTiles/tilemaker подходит текущий стиль; для Protomaps Basemap нужен отдельный Protomaps-стиль.
 
+Стиль показывает POI цветными точками с подписями, номера домов (с zoom 16), номера дорог, подписи водоёмов и вершин.
+
 Проверить вручную:
 
 ```bash
