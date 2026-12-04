@@ -968,7 +968,7 @@ h1 {
                     </div>
                     <div class="hardware-detail">
                         <span id="cpu-model">—</span><br>
-                        <span id="cpu-cores">—</span> • <span id="cpu-temp">—</span>
+                        <span id="cpu-cores">—</span> • <span id="cpu-freq">—</span> • <span id="cpu-temp">—</span>
                     </div>
                 </div>
                 
@@ -1537,6 +1537,13 @@ h1 {
                 if (hw.cpu.cores) {
                     document.getElementById('cpu-cores').textContent =
                         `${hw.cpu.cores} ${currentLang === 'ru' ? 'яд.' : 'cores'}`;
+                }
+                const cpuFreq = document.getElementById('cpu-freq');
+                if (cpuFreq && hw.cpu.frequency_ghz) {
+                    cpuFreq.textContent = `${hw.cpu.frequency_ghz.toFixed(2)} GHz`;
+                    if (hw.cpu.max_frequency_ghz) {
+                        cpuFreq.title = `${currentLang === 'ru' ? 'Максимум' : 'Max'}: ${hw.cpu.max_frequency_ghz.toFixed(2)} GHz`;
+                    }
                 }
             }
 

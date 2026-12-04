@@ -39,7 +39,8 @@ def run(command: list[str], timeout: int = 4) -> str:
 
 def cpu_info() -> dict[str, Any]:
     model = ""
-    for line in run(["lscpu"]).splitlines():
+    lscpu_lines = run(["lscpu"]).splitlines()
+    for line in lscpu_lines:
         if line.lower().startswith("model name:"):
             model = line.split(":", 1)[1].strip()
             break
@@ -52,9 +53,43 @@ def cpu_info() -> dict[str, Any]:
                         break
         except OSError:
             pass
+
+    current_mhz: list[float] = []
+    try:
+        with open("/proc/cpuinfo", encoding="utf-8", errors="replace") as handle:
+            for line in handle:
+                if line.lower().startswith("cpu mhz"):
+                    try:
+                        current_mhz.append(float(line.split(":", 1)[1].strip()))
+                    except (IndexError, ValueError):
+                        pass
+    except OSError:
+        pass
+
+    max_mhz: float | None = None
+    min_mhz: float | None = None
+    for line in lscpu_lines:
+        lowered = line.lower()
+        if lowered.startswith("cpu max mhz:"):
+            try:
+                max_mhz = float(line.split(":", 1)[1].strip())
+            except (IndexError, ValueError):
+                pass
+        elif lowered.startswith("cpu min mhz:"):
+            try:
+                min_mhz = float(line.split(":", 1)[1].strip())
+            except (IndexError, ValueError):
+                pass
+
+    frequency_mhz = round(sum(current_mhz) / len(current_mhz), 0) if current_mhz else None
     return {
         "model": model or "—",
         "cores": os.cpu_count() or 0,
+        "frequency_mhz": frequency_mhz,
+        "frequency_ghz": round(frequency_mhz / 1000, 2) if frequency_mhz else None,
+        "max_frequency_mhz": round(max_mhz, 0) if max_mhz else None,
+        "max_frequency_ghz": round(max_mhz / 1000, 2) if max_mhz else None,
+        "min_frequency_mhz": round(min_mhz, 0) if min_mhz else None,
     }
 
 
