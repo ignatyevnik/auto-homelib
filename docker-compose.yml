@@ -253,9 +253,11 @@ services:
     user: "1000:1000"
     environment:
       - DATA_DIR=/data
-      - COOKIE_SECURE=0
+      - COOKIE_SECURE=${ACADEMY_COOKIE_SECURE:-0}
       # 1 — код подтверждения печатается в docker logs; для писем задайте RESEND_API_KEY и EMAIL_DEV_MODE=0
-      - EMAIL_DEV_MODE=1
+      - EMAIL_DEV_MODE=${ACADEMY_EMAIL_DEV_MODE:-1}
+      - RESEND_API_KEY=${ACADEMY_RESEND_API_KEY:-}
+      - MAIL_FROM=${ACADEMY_MAIL_FROM:-DevAcademy <onboarding@resend.dev>}
     volumes:
       - devacademy_data:/data
     ports:
