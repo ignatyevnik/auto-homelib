@@ -266,6 +266,7 @@ services:
     volumes:
       - devacademy_data:/data
       - /mnt/hdd2/docker/devacademy/server:/app/server:ro
+      - /mnt/hdd2/docker/devacademy/dist-server:/app/dist-server:ro
     ports:
       - "8091:3001"
     networks:
