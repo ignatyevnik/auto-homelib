@@ -22,6 +22,7 @@
 - [Карты](#карты)
 - [Мониторинг](#мониторинг)
 - [Control Plane](#control-plane)
+- [Converter](#converter)
 - [Фотографии (опционально)](#фотографии-опционально)
 - [3D-принтер](#3d-принтер)
 - [Темы дашборда](#темы-дашборда)
@@ -45,6 +46,7 @@
 | Задачи и данные | CyberChef, Glances |
 | Мониторинг | Дашборд: CPU/GPU/RAM/LOAD, частота CPU, диски, статусы сервисов |
 | Control Plane | Каталог приложений, установка, start/stop, обновления, импорт и логи контейнеров |
+| Converter | Документы и изображения → PDF/PNG/JPG/WebP/DOCX |
 | Каталог приложений | 10 приложений, OCI-предзагрузка образов на HDD2 |
 | 3D-печать | Живой статус Moonraker: прогресс, температуры, пауза/отмена; ссылка на Fluidd |
 | Фотографии | Опциональный Immich (отдельный compose-файл) |
@@ -145,6 +147,7 @@ id -g
 | **Control Plane** | `http://IP:24/apps/` | Каталог, установка и управление приложениями | пароль панели |
 | **Control Plane (direct)** | `http://IP:8095/` | Прямой доступ к панели | пароль панели |
 | **DevAcademy** | `http://IP:8091/` | Локальная академия | аккаунт приложения |
+| **Converter** | `http://IP:24/convert/` | Документы и изображения | пароль конвертера |
 | **3D Printer** | `http://192.168.1.88/fluidd/` | Fluidd / Klipper + live-статус | — |
 | **Photos** *(опционально)* | `http://IP:2283/` | Immich | регистрация |
 
@@ -563,6 +566,60 @@ sudo bash control-plane/scripts/load-images.sh
 
 ---
 
+## Converter
+
+**Converter** — отдельный локальный сервис конвертации документов и изображений. Первый MVP: без видео и аудио.
+
+Поддерживается:
+
+- JPG/PNG/WebP/TIFF/BMP/GIF/HEIC → JPG/PNG/WebP/TIFF/PDF;
+- DOCX/DOC/ODT/RTF/TXT/XLSX/XLS/ODS/PPTX/PPT/ODP → PDF;
+- Markdown/HTML → DOCX;
+- PDF → PNG (ZIP, до 20 страниц).
+
+Движки:
+
+- ImageMagick;
+- img2pdf;
+- LibreOffice headless;
+- Pandoc;
+- Poppler.
+
+### Установка
+
+```bash
+cd ~/auto-homelib/converter
+cp .env.example .env
+nano .env          # задайте CONVERTER_PASSWORD
+
+sudo bash scripts/install-converter.sh
+```
+
+Открыть:
+
+```text
+http://IP:24/convert/
+```
+
+Прямой адрес: `http://IP:8096/`.
+
+### Ограничения MVP
+
+- один worker, одна конвертация одновременно;
+- максимум 200 МБ на файл;
+- результаты удаляются через 24 часа;
+- нет видео/аудио/OCR — следующий этап;
+- PDF → PNG только первые 20 страниц;
+- сложная вёрстка Office может отличаться.
+
+### Интеграция
+
+- карточка уже добавлена на дашборд;
+- nginx-маршрут `/convert/`;
+- в будущем — общий вход через Control Plane и управление как managed app.
+
+---
+
 ## Фотографии (опционально)
 
 Immich не входит в основной стек и не запускается вместе с ним.
@@ -696,6 +753,7 @@ auto-homelib/
 ├── NEXT_STEPS.md               # чек-лист
 ├── Makefile
 ├── control-plane/              # FastAPI-панель, каталог, deploy
+├── converter/                  # документы и изображения
 │   ├── backend/
 │   ├── catalog/
 │   ├── deploy/
@@ -737,6 +795,7 @@ auto-homelib/
 
 ## Changelog
 
+- **v4.1** — Converter MVP: документы и изображения, очередь, TTL, отдельный пароль
 - **v4.0** — Control Plane: каталог приложений, установка, автозагрузка, обновления с откатом, импорт и SSE-логи
 - **v3.10** — карта: POI, номера домов, полноэкранный режим, deep zoom; live-статус 3D-принтера; Immich-статус; частота CPU
 - **v3.9** — README переписан, добавлена лицензия MIT
@@ -753,4 +812,4 @@ auto-homelib/
 
 **Автор:** [@ignatyevnik](https://github.com/ignatyevnik)<br>
 **Обновлено:** декабрь 2026<br>
-**Версия:** v4.0
+**Версия:** v4.1

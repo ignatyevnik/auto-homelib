@@ -54,6 +54,12 @@ Screenshot*.png
 control-plane/backend/.venv/
 control-plane/backend/.pytest_cache/
 nginx/conf.d/control-plane.conf
+nginx/conf.d/convert.conf
+
+# ==== Converter ====
+converter/backend/.venv/
+converter/data/
+converter/.env
 
 # ==== OS/IDE ====
 .DS_Store

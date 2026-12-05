@@ -1,0 +1,28 @@
+name: homelab-converter
+
+services:
+  converter:
+    build: .
+    container_name: homelab-converter
+    restart: unless-stopped
+    ports:
+      - "8096:8096"
+    environment:
+      CONVERTER_PASSWORD: ${CONVERTER_PASSWORD:?set CONVERTER_PASSWORD}
+      CONVERTER_DATA_DIR: /data
+      CONVERTER_MAX_UPLOAD_MB: ${CONVERTER_MAX_UPLOAD_MB:-200}
+      CONVERTER_TTL_HOURS: ${CONVERTER_TTL_HOURS:-24}
+      HOME: /tmp
+    volumes:
+      - /mnt/hdd2/docker/converter:/data
+    mem_limit: 2g
+    cpus: 1.5
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=512m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

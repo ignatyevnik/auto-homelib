@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b0f0c">
+<title>HomeLab Converter</title>
+<style>
+:root{--bg:#0b0f0c;--panel:#101722;--panel2:#151f2d;--border:#22324a;--text:#dbe7f5;--muted:#8aa0bb;--accent:#8cc8ff;--accent2:#4da3ff;--danger:#ff6b6b;--ok:#39d98a}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%}body{background:radial-gradient(900px 500px at 15% -10%,#17283d 0,transparent 60%),var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,-apple-system,Arial,sans-serif;line-height:1.45}
+button,input,select{font:inherit}button{cursor:pointer}[hidden]{display:none!important}
+.auth{min-height:100vh;display:grid;place-items:center;padding:24px}.auth-card{width:min(420px,100%);padding:24px;background:rgba(16,23,34,.96);border:1px solid var(--border);border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.45)}
+.logo{font-size:1.05rem;letter-spacing:.12em;text-transform:uppercase}.logo b{color:var(--accent)}.sub{color:var(--muted);font-size:.78rem;margin:6px 0 20px}
+label{display:block;margin:12px 0 5px;color:var(--muted);font-size:.7rem;text-transform:uppercase;letter-spacing:.05em}
+input,select{width:100%;padding:10px 11px;background:var(--panel2);border:1px solid var(--border);border-radius:8px;color:var(--text);outline:none}input:focus,select:focus{border-color:var(--accent2)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:8px 13px;border:1px solid var(--border);border-radius:8px;background:var(--panel2);color:var(--accent);font-size:.72rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase}.btn:hover:not(:disabled){border-color:var(--accent2);background:rgba(77,163,255,.12)}.btn.primary{background:rgba(77,163,255,.18);border-color:#2f5d8a;color:#b9dcff}.btn:disabled{opacity:.4;cursor:not-allowed}.btn-wide{width:100%;margin-top:15px}
+.shell{max-width:1000px;margin:0 auto;padding:18px}.topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0 18px;border-bottom:1px solid var(--border)}
+.card{margin-top:18px;padding:18px;background:var(--panel);border:1px solid var(--border);border-radius:12px}.drop{border:1px dashed var(--border);border-radius:10px;padding:22px;text-align:center;color:var(--muted)}.drop strong{color:var(--text)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:700px){.grid{grid-template-columns:1fr}}
+.status{margin-top:14px;padding:10px;border:1px solid var(--border);border-radius:8px;color:var(--muted);font-size:.78rem}.status.error{color:#ff9a9a;border-color:#5a2a2a}.status.done{color:#8cf0c0;border-color:#245b42}
+.job{padding:9px 0;border-bottom:1px solid var(--border);font-size:.76rem}.job small{color:var(--muted)}.job a{color:var(--accent);text-decoration:none}
+.notice{margin-top:12px;padding:9px 11px;border:1px solid var(--border);border-radius:8px;color:var(--muted);font-size:.74rem}.notice.error{color:#ff9a9a;border-color:#5a2a2a}
+</style>
+</head>
+<body>
+<section id="auth" class="auth"><div class="auth-card">
+  <div class="logo">⇄ <b>HOMELAB</b> CONVERTER</div>
+  <div class="sub">Документы и изображения → нужный формат</div>
+  <label for="password">Пароль конвертера</label>
+  <input id="password" type="password" autocomplete="current-password">
+  <button id="login" class="btn primary btn-wide" type="button">Войти</button>
+  <div id="auth-notice" class="notice" hidden></div>
+</div></section>
+
+<section id="app" class="shell" hidden>
+  <header class="topbar">
+    <div class="logo">⇄ <b>HOMELAB</b> CONVERTER</div>
+    <button id="logout" class="btn" type="button">Выйти</button>
+  </header>
+
+  <div class="card">
+    <h2 style="margin:0 0 4px">Конвертация</h2>
+    <div class="sub">Максимум 200 МБ. Результаты удаляются через 24 часа.</div>
+    <div class="drop" id="drop">
+      <strong>Выберите файл</strong><br>
+      <input id="file" type="file" style="margin-top:12px">
+    </div>
+    <div class="grid" style="margin-top:14px">
+      <div>
+        <label for="target">Целевой формат</label>
+        <select id="target"></select>
+      </div>
+      <div style="display:flex;align-items:flex-end">
+        <button id="convert" class="btn primary btn-wide" type="button" style="margin:0">Конвертировать</button>
+      </div>
+    </div>
+    <div id="status" class="status" hidden></div>
+    <div id="download" style="margin-top:10px" hidden><a class="btn primary" id="download-link" href="#">Скачать результат</a></div>
+  </div>
+
+  <div class="card">
+    <h2 style="margin:0 0 8px">Последние задания</h2>
+    <div id="jobs"><div class="notice">Пока нет заданий</div></div>
+  </div>
+</section>
+
+<script>
+(function(){
+  const API = location.pathname.startsWith('/convert') ? '/convert/api' : '/api';
+  let csrf = '';
+  let currentJob = null;
+  let pollTimer = null;
+  let formats = {};
+  const $ = (id) => document.getElementById(id);
+  const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+  async function api(path, options){
+    const opts = Object.assign({credentials:'same-origin', cache:'no-store'}, options || {});
+    opts.headers = Object.assign({}, opts.headers || {});
+    if (csrf) opts.headers['X-CSRF-Token'] = csrf;
+    const response = await fetch(API + path, opts);
+    const text = await response.text();
+    let data = null;
+    try { data = text ? JSON.parse(text) : null; } catch (_) {}
+    if (response.status === 401) { showAuth(); throw new Error('Нужен вход'); }
+    if (!response.ok) throw new Error((data && data.detail) || ('HTTP ' + response.status));
+    return data;
+  }
+
+  function showAuth(){ $('auth').hidden = false; $('app').hidden = true; }
+  function showApp(){ $('auth').hidden = true; $('app').hidden = false; }
+
+  async function boot(){
+    try {
+      const me = await api('/me');
+      csrf = me.csrf;
+      showApp();
+      formats = await api('/formats');
+      await loadJobs();
+      updateTargets();
+    } catch (_) { showAuth(); }
+  }
+
+  async function login(){
+    try {
+      const data = await api('/login', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({password:$('password').value})});
+      csrf = data.csrf;
+      showApp();
+      formats = await api('/formats');
+      await loadJobs();
+      updateTargets();
+    } catch (error) {
+      $('auth-notice').textContent = error.message;
+      $('auth-notice').className = 'notice error';
+      $('auth-notice').hidden = false;
+    }
+  }
+
+  function extOf(name){ const p = name.split('.'); return p.length > 1 ? p.pop().toLowerCase() : ''; }
+  function targetsFor(ext){
+    for (const entry of Object.values(formats)) {
+      if ((entry.sources || []).includes(ext)) return entry.targets || [];
+    }
+    return [];
+  }
+  function updateTargets(){
+    const file = $('file').files[0];
+    const select = $('target');
+    select.innerHTML = '';
+    if (!file) { select.innerHTML = '<option value="">Сначала выберите файл</option>'; return; }
+    const targets = targetsFor(extOf(file.name));
+    if (!targets.length) { select.innerHTML = '<option value="">Формат не поддерживается</option>'; return; }
+    for (const target of targets) {
+      const option = document.createElement('option');
+      option.value = target;
+      option.textContent = target.toUpperCase();
+      select.appendChild(option);
+    }
+  }
+
+  async function submit(){
+    const file = $('file').files[0];
+    const target = $('target').value;
+    if (!file || !target) { setStatus('Выберите файл и формат', 'error'); return; }
+    const form = new FormData();
+    form.append('file', file);
+    form.append('target', target);
+    setStatus('Загрузка…');
+    try {
+      const job = await api('/jobs', {method:'POST', body:form});
+      currentJob = job.id;
+      setStatus('В очереди…');
+      poll();
+    } catch (error) { setStatus(error.message, 'error'); }
+  }
+
+  function poll(){
+    clearTimeout(pollTimer);
+    if (!currentJob) return;
+    pollTimer = setTimeout(async () => {
+      try {
+        const job = await api('/jobs/' + encodeURIComponent(currentJob));
+        if (job.status === 'done') {
+          setStatus('Готово', 'done');
+          $('download').hidden = false;
+          $('download-link').href = API + '/jobs/' + encodeURIComponent(currentJob) + '/download';
+          await loadJobs();
+        } else if (job.status === 'error') {
+          setStatus(job.error || 'Ошибка конвертации', 'error');
+          await loadJobs();
+        } else {
+          setStatus(job.status === 'processing' ? 'Конвертация…' : 'В очереди…');
+          poll();
+        }
+      } catch (error) { setStatus(error.message, 'error'); }
+    }, 1000);
+  }
+
+  function setStatus(text, kind){
+    const el = $('status');
+    el.textContent = text;
+    el.className = 'status' + (kind ? ' ' + kind : '');
+    el.hidden = false;
+  }
+
+  async function loadJobs(){
+    try {
+      const data = await api('/jobs');
+      if (!data.jobs.length) { $('jobs').innerHTML = '<div class="notice">Пока нет заданий</div>'; return; }
+      $('jobs').innerHTML = data.jobs.map(job => {
+        const link = job.status === 'done' ? ` · <a href="${API}/jobs/${encodeURIComponent(job.id)}/download">скачать</a>` : '';
+        return `<div class="job"><small>${esc(job.created_at)} · ${esc(job.status)}</small><div>${esc(job.filename)} → ${esc(job.target)}${link}</div></div>`;
+      }).join('');
+    } catch (_) {}
+  }
+
+  $('login').addEventListener('click', login);
+  $('password').addEventListener('keydown', e => { if (e.key === 'Enter') login(); });
+  $('file').addEventListener('change', updateTargets);
+  $('convert').addEventListener('click', submit);
+  $('logout').addEventListener('click', async () => { try { await api('/logout', {method:'POST'}); } catch (_) {} csrf=''; showAuth(); });
+  boot();
+})();
+</script>
+</body>
+</html>
