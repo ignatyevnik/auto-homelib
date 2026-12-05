@@ -1,0 +1,304 @@
+from __future__ import annotations
+
+import sqlite3
+from contextlib import asynccontextmanager
+from typing import Any, AsyncIterator, Iterator
+
+from fastapi import Depends, FastAPI, HTTPException, Request, Response, status
+from pydantic import BaseModel, Field
+
+from .auth import (
+    COOKIE_NAME,
+    LoginRateLimiter,
+    create_session,
+    create_user,
+    delete_session,
+    find_user,
+    get_session,
+    setup_token,
+    user_count,
+    verify_password,
+    verify_setup_token,
+)
+from .catalog import CatalogError, load_catalog, public_app, search_apps
+from .config import Settings, load_settings
+from .db import connect, init_db, log_event, utc_now
+from .docker_api import DockerClient, DockerUnavailable
+
+
+class SetupRequest(BaseModel):
+    token: str = Field(min_length=1, max_length=512)
+    username: str = Field(min_length=1, max_length=64)
+    password: str = Field(min_length=10, max_length=256)
+
+
+class LoginRequest(BaseModel):
+    username: str = Field(min_length=1, max_length=64)
+    password: str = Field(min_length=1, max_length=256)
+
+
+def client_ip(request: Request) -> str:
+    forwarded = request.headers.get("x-forwarded-for", "")
+    if forwarded:
+        return forwarded.split(",", 1)[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or load_settings()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        init_db(settings)
+        setup_token(settings)
+        try:
+            app.state.catalog = load_catalog(settings)
+        except CatalogError as exc:
+            raise RuntimeError(str(exc)) from exc
+        app.state.settings = settings
+        app.state.rate_limiter = LoginRateLimiter()
+        app.state.docker = DockerClient(settings)
+        connection = connect(settings)
+        try:
+            log_event(connection, "panel_started", f"control panel started; read_only={settings.read_only}")
+        finally:
+            connection.close()
+        yield
+
+    app = FastAPI(
+        title=settings.app_name,
+        version="0.1.0",
+        docs_url="/docs",
+        redoc_url=None,
+        lifespan=lifespan,
+    )
+
+    def get_connection(request: Request) -> Iterator[sqlite3.Connection]:
+        connection = connect(request.app.state.settings)
+        try:
+            yield connection
+        finally:
+            connection.close()
+
+    def current_session(
+        request: Request,
+        connection: sqlite3.Connection = Depends(get_connection),
+    ) -> sqlite3.Row:
+        token = request.cookies.get(COOKIE_NAME)
+        if not token:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="not authenticated")
+        session = get_session(connection, token)
+        if not session:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="session expired")
+        return session
+
+    def require_csrf(
+        request: Request,
+        session: sqlite3.Row = Depends(current_session),
+    ) -> sqlite3.Row:
+        provided = request.headers.get("x-csrf-token", "")
+        if not provided or provided != session["csrf_token"]:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="invalid csrf token")
+        return session
+
+    def set_session_cookie(response: Response, token: str) -> None:
+        response.set_cookie(
+            key=COOKIE_NAME,
+            value=token,
+            httponly=True,
+            samesite="lax",
+            secure=settings.secure_cookies,
+            max_age=settings.session_ttl_seconds,
+            path="/",
+        )
+
+    @app.get("/healthz")
+    def healthz() -> dict[str, str]:
+        return {"status": "ok"}
+
+    @app.get("/api/auth/status")
+    def auth_status(
+        request: Request,
+        connection: sqlite3.Connection = Depends(get_connection),
+    ) -> dict[str, Any]:
+        count = user_count(connection)
+        payload: dict[str, Any] = {
+            "setup_required": count == 0,
+            "authenticated": False,
+            "read_only": settings.read_only,
+            "upgrade_pending": settings.upgrade_pending,
+        }
+        token = request.cookies.get(COOKIE_NAME)
+        if token:
+            session = get_session(connection, token)
+            if session:
+                payload.update(
+                    {
+                        "authenticated": True,
+                        "username": session["username"],
+                        "csrf_token": session["csrf_token"],
+                    }
+                )
+        return payload
+
+    @app.post("/api/auth/setup")
+    def setup(
+        payload: SetupRequest,
+        request: Request,
+        response: Response,
+        connection: sqlite3.Connection = Depends(get_connection),
+    ) -> dict[str, Any]:
+        if user_count(connection) > 0:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="already initialized")
+        if not verify_setup_token(settings, payload.token):
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="invalid setup token")
+        try:
+            user_id = create_user(connection, payload.username, payload.password)
+        except ValueError as exc:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+        token, csrf = create_session(
+            connection,
+            settings,
+            user_id,
+            ip=client_ip(request),
+            user_agent=request.headers.get("user-agent"),
+        )
+        log_event(connection, "user_created", f"admin user {payload.username!r} created")
+        set_session_cookie(response, token)
+        return {"authenticated": True, "username": payload.username, "csrf_token": csrf}
+
+    @app.post("/api/auth/login")
+    def login(
+        payload: LoginRequest,
+        request: Request,
+        response: Response,
+        connection: sqlite3.Connection = Depends(get_connection),
+    ) -> dict[str, Any]:
+        limiter: LoginRateLimiter = request.app.state.rate_limiter
+        key = client_ip(request)
+        if not limiter.allowed(key):
+            raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail="too many attempts")
+        user = find_user(connection, payload.username)
+        if not user or not verify_password(payload.password, user["password_hash"]):
+            limiter.record_failure(key)
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="invalid credentials")
+        limiter.reset(key)
+        token, csrf = create_session(
+            connection,
+            settings,
+            int(user["id"]),
+            ip=key,
+            user_agent=request.headers.get("user-agent"),
+        )
+        set_session_cookie(response, token)
+        log_event(connection, "login", f"user {payload.username!r} logged in", level="info")
+        return {"authenticated": True, "username": user["username"], "csrf_token": csrf}
+
+    @app.post("/api/auth/logout")
+    def logout(
+        request: Request,
+        response: Response,
+        connection: sqlite3.Connection = Depends(get_connection),
+    ) -> dict[str, bool]:
+        token = request.cookies.get(COOKIE_NAME)
+        if token:
+            delete_session(connection, token)
+        response.delete_cookie(COOKIE_NAME, path="/")
+        return {"ok": True}
+
+    @app.get("/api/auth/me")
+    def me(session: sqlite3.Row = Depends(current_session)) -> dict[str, Any]:
+        return {
+            "username": session["username"],
+            "csrf_token": session["csrf_token"],
+            "read_only": settings.read_only,
+        }
+
+    @app.get("/api/apps")
+    def apps(
+        request: Request,
+        q: str = "",
+        category: str = "",
+        connection: sqlite3.Connection = Depends(get_connection),
+        _: sqlite3.Row = Depends(current_session),
+    ) -> dict[str, Any]:
+        catalog = request.app.state.catalog
+        selected = search_apps(catalog, query=q, category=category)
+        return {
+            "apps": [public_app(app, settings, connection) for app in selected],
+            "total": len(selected),
+            "read_only": settings.read_only,
+            "upgrade_pending": settings.upgrade_pending,
+        }
+
+    @app.get("/api/apps/{app_id}")
+    def app_detail(
+        app_id: str,
+        request: Request,
+        connection: sqlite3.Connection = Depends(get_connection),
+        _: sqlite3.Row = Depends(current_session),
+    ) -> dict[str, Any]:
+        catalog = request.app.state.catalog
+        app = next((item for item in catalog if item["id"] == app_id), None)
+        if not app:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="app not found")
+        return public_app(app, settings, connection)
+
+    @app.get("/api/containers")
+    async def containers(
+        request: Request,
+        _: sqlite3.Row = Depends(current_session),
+    ) -> dict[str, Any]:
+        try:
+            data = await request.app.state.docker.containers()
+        except DockerUnavailable as exc:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=f"Docker unavailable: {exc}",
+            ) from exc
+        return {"containers": data, "read_only": settings.read_only}
+
+    @app.get("/api/events")
+    def events(
+        limit: int = 100,
+        connection: sqlite3.Connection = Depends(get_connection),
+        _: sqlite3.Row = Depends(current_session),
+    ) -> dict[str, Any]:
+        limit = max(1, min(limit, 500))
+        rows = connection.execute(
+            "SELECT id, created_at, app_id, level, action, message, meta_json "
+            "FROM events ORDER BY id DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+        return {"events": [dict(row) for row in rows]}
+
+    @app.get("/api/settings")
+    def read_settings(_: sqlite3.Row = Depends(current_session)) -> dict[str, Any]:
+        return {
+            "read_only": settings.read_only,
+            "ram_mb": settings.ram_mb,
+            "reserve_mb": settings.reserve_mb,
+            "app_budget_mb": settings.ram_mb - settings.reserve_mb,
+            "upgrade_pending": settings.upgrade_pending,
+            "session_ttl_seconds": settings.session_ttl_seconds,
+        }
+
+    @app.post("/api/apps/{app_id}/install")
+    def install_app(
+        app_id: str,
+        session: sqlite3.Row = Depends(require_csrf),
+    ) -> dict[str, Any]:
+        if settings.read_only:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="panel is in read-only mode; installation is not enabled yet",
+            )
+        raise HTTPException(
+            status_code=status.HTTP_501_NOT_IMPLEMENTED,
+            detail=f"installation for {app_id} is not implemented in this scaffold",
+        )
+
+    return app
+
+
+app = create_app()
