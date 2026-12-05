@@ -5,16 +5,15 @@
 
 ## Текущий этап
 
-Сейчас подготовлена **офлайн-подсистема образов**:
+Сейчас подготовлены:
 
-- каталог 10 приложений;
-- 14 образов, включая multi-container Paperless-ngx;
-- `prefetch-images.sh` — скачивает OCI-образы на HDD2, **не загружая их в Docker**;
-- `load-images.sh` — загружает образы в Docker позже, после апгрейда;
-- `verify-images.sh` — проверяет целостность OCI-архивов.
+- **образы**: каталог 10 приложений, 14 образов, OCI prefetch/load/verify;
+- **backend**: FastAPI + SQLite + авторизация + read-only Docker;
+- **frontend**: страница `/apps/` — setup/login, каталог, поиск, контейнеры, события;
+- **deployment**: socket-proxy, systemd, nginx snippet, install/rollback;
+- **документация**: архитектура, API, безопасность.
 
-Сама панель будет собираться следующим этапом, на основе этого каталога и
-следующих решений.
+Сама установка приложений и обновления ещё не реализованы — это следующий этап.
 
 ## Решения по панели
 
@@ -30,36 +29,60 @@
 | Логи | ежедневная ротация, хранение 14 дней |
 | Тяжёлые приложения | только после апгрейда RAM/SSD |
 
-## Быстрый старт (когда сервер включён)
+## Быстрый старт после включения сервера
 
 ```bash
+cd ~/auto-homelib
+git pull
+
 sudo apt update
 sudo apt install -y skopeo
 
-cd ~/auto-homelib
-sudo bash control-plane/scripts/prefetch-images.sh
+sudo bash control-plane/scripts/preflight.sh
+sudo bash control-plane/scripts/install-panel.sh --dry-run
+sudo bash control-plane/scripts/install-panel.sh
 ```
 
-По умолчанию образы сохраняются в:
-
-```text
-/mnt/hdd2/docker/offline-images/
-```
-
-Проверить:
+Образы:
 
 ```bash
+sudo bash control-plane/scripts/prefetch-images.sh
 sudo bash control-plane/scripts/verify-images.sh
 ```
 
-Позже, после апгрейда:
+После установки:
 
-```bash
-sudo bash control-plane/scripts/load-images.sh
+```text
+http://192.168.1.94:24/apps/
 ```
 
-`prefetch-images.sh` **не запускает контейнеры** и не вызывает `docker pull`.
-Он только раскладывает OCI-образы по каталогам.
+Токен первого входа:
+
+```bash
+sudo cat /var/lib/homelab-control-plane/setup-token
+```
+
+Откат:
+
+```bash
+sudo bash control-plane/scripts/rollback-panel.sh
+```
+
+## Что устанавливается
+
+- `homelab-socket-proxy` на `127.0.0.1:2375`;
+- backend в `/opt/homelab-control-plane`;
+- systemd `homelab-control-plane.service`;
+- nginx snippet `nginx/conf.d/control-plane.conf`;
+- SQLite и setup token в `/var/lib/homelab-control-plane`.
+
+Core-контейнеры, `homelib.service` и данные приложений не изменяются.
+Nginx пересоздаётся только чтобы подхватить новый `conf.d` mount.
+
+Бэкенд слушает `0.0.0.0:8095`, чтобы nginx в контейнере мог достучаться до
+хоста через `host.docker.internal`. Порт 8095 не открывается в UFW; доступ
+идёт через `/apps/` на порту 24.
+
 
 ## Каталог
 
@@ -96,23 +119,36 @@ sudo bash control-plane/scripts/load-images.sh
 control-plane/
 ├── catalog/
 │   └── apps.json
+├── backend/
+│   ├── app/
+│   ├── tests/
+│   └── requirements.txt
+├── deploy/
+│   ├── docker-compose.socket-proxy.yml
+│   ├── env.example
+│   ├── nginx/control-plane.conf
+│   ├── systemd/homelab-control-plane.service
+│   └── logrotate/homelab-control-plane
 ├── scripts/
 │   ├── prefetch-images.sh
 │   ├── load-images.sh
-│   └── verify-images.sh
+│   ├── verify-images.sh
+│   ├── preflight.sh
+│   ├── install-panel.sh
+│   └── rollback-panel.sh
 ├── docs/
-│   └── PREFETCH.md
+│   ├── PREFETCH.md
+│   └── ARCHITECTURE.md
 └── README.md
 ```
 
 ## Что будет дальше
 
-1. Спецификация manifest'а и API панели.
-2. Backend: FastAPI + SQLite + Docker socket proxy.
-3. Frontend: каталог, поиск, read-only статусы, логи.
-4. Установка приложений с лимитами RAM и защитой core-контейнеров.
-5. Проверка обновлений и ручной откат.
-6. Скрипты `preflight`, `install`, `rollback`.
+1. Установка приложений: compose per app, лимиты RAM, healthcheck.
+2. Автозагрузка только включённых приложений.
+3. Проверка обновлений и ручной откат.
+4. Импорт существующих контейнеров в read-only режиме.
+5. Скриншоты и демо для портфолио.
 
 ## Безопасность
 

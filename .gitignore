@@ -50,6 +50,11 @@ webui/
 Screenshot*.png
 .map-failure*.png
 
+# ==== Control Plane ====
+control-plane/backend/.venv/
+control-plane/backend/.pytest_cache/
+nginx/conf.d/control-plane.conf
+
 # ==== OS/IDE ====
 .DS_Store
 Thumbs.db

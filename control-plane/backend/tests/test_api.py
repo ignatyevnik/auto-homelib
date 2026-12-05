@@ -54,6 +54,12 @@ def setup_admin(client: TestClient) -> str:
     return response.json()["csrf_token"]
 
 
+def test_frontend_served(client: TestClient) -> None:
+    response = client.get("/")
+    assert response.status_code == 200
+    assert "HomeLab Control Plane" in response.text
+
+
 def test_setup_and_catalog(client: TestClient) -> None:
     status = client.get("/api/auth/status").json()
     assert status["setup_required"] is True

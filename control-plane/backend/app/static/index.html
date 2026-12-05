@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b0f0c">
+<title>HomeLab Control Plane</title>
+<style>
+:root {
+  --bg: #0b0f0c;
+  --panel: #101722;
+  --panel-2: #151f2d;
+  --border: #22324a;
+  --text: #dbe7f5;
+  --muted: #8aa0bb;
+  --accent: #8cc8ff;
+  --accent-2: #4da3ff;
+  --ok: #39d98a;
+  --warn: #ffb347;
+  --danger: #ff6b6b;
+  --radius: 10px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body {
+  background: radial-gradient(900px 500px at 15% -10%, #17283d 0%, transparent 60%), var(--bg);
+  color: var(--text);
+  font-family: 'Segoe UI', system-ui, -apple-system, Arial, sans-serif;
+  line-height: 1.45;
+}
+button, input, select { font: inherit; }
+button { cursor: pointer; }
+[hidden] { display: none !important; }
+.auth-wrap {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+.auth-card {
+  width: min(440px, 100%);
+  padding: 24px;
+  background: rgba(16, 23, 34, 0.96);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+}
+.logo { font-size: 1.05rem; letter-spacing: 0.12em; text-transform: uppercase; }
+.logo b { color: var(--accent); }
+.sub { color: var(--muted); font-size: 0.78rem; margin: 6px 0 20px; }
+label { display: block; margin: 12px 0 5px; color: var(--muted); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; }
+input, select {
+  width: 100%;
+  padding: 10px 11px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  outline: none;
+}
+input:focus, select:focus { border-color: var(--accent-2); }
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 8px 13px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel-2);
+  color: var(--accent);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.btn:hover:not(:disabled) { border-color: var(--accent-2); background: rgba(77, 163, 255, 0.12); }
+.btn.primary { background: rgba(77, 163, 255, 0.18); border-color: #2f5d8a; color: #b9dcff; }
+.btn.danger { color: var(--danger); }
+.btn:disabled { opacity: 0.38; cursor: not-allowed; }
+.btn-wide { width: 100%; margin-top: 15px; }
+.notice {
+  margin-top: 14px;
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 0.74rem;
+}
+.notice.error { color: #ff9a9a; border-color: #5a2a2a; }
+.notice.ok { color: #8cf0c0; border-color: #245b42; }
+.shell { max-width: 1280px; margin: 0 auto; padding: 18px; }
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 0 18px;
+  border-bottom: 1px solid var(--border);
+}
+.topbar .left { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.62rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.badge.readonly { color: var(--warn); border-color: #5a4620; }
+.tabs { display: flex; gap: 6px; margin: 18px 0; flex-wrap: wrap; }
+.tab {
+  padding: 8px 12px;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.tab.active { color: var(--accent); border-color: var(--accent-2); background: rgba(77, 163, 255, 0.1); }
+.toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+.toolbar input { flex: 1 1 260px; }
+.toolbar select { flex: 0 1 190px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.card {
+  padding: 14px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.card-title { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.card-icon { font-size: 1.25rem; }
+.card-desc { min-height: 38px; margin: 8px 0; color: var(--muted); font-size: 0.76rem; }
+.meta { color: var(--muted); font-size: 0.68rem; }
+.state {
+  color: var(--muted);
+  font-size: 0.62rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.state.installed { color: var(--ok); }
+.state.blocked { color: var(--warn); }
+.card-actions { display: flex; gap: 6px; margin-top: 12px; }
+.card-actions .btn { flex: 1; min-height: 32px; font-size: 0.63rem; }
+.table { width: 100%; border-collapse: collapse; font-size: 0.76rem; }
+.table th, .table td { padding: 9px 8px; border-bottom: 1px solid var(--border); text-align: left; }
+.table th { color: var(--muted); font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.05em; }
+.dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--muted); }
+.dot.running { background: var(--ok); }
+.dot.exited, .dot.dead { background: var(--danger); }
+.event { padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 0.76rem; }
+.event small { color: var(--muted); }
+.empty { padding: 18px; color: var(--muted); text-align: center; border: 1px dashed var(--border); border-radius: var(--radius); }
+.toast {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 30;
+  max-width: min(380px, calc(100vw - 32px));
+  padding: 11px 13px;
+  background: #132033;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  color: var(--text);
+  font-size: 0.78rem;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+}
+.toast.error { border-color: #5a2a2a; color: #ffb0b0; }
+@media (max-width: 640px) {
+  .shell { padding: 12px; }
+  .topbar { align-items: flex-start; }
+  .toolbar select { flex-basis: 100%; }
+}
+</style>
+</head>
+<body>
+<section id="auth-view" class="auth-wrap">
+  <div class="auth-card">
+    <div class="logo">⛨ <b>HOMELAB</b> CONTROL PLANE</div>
+    <div class="sub">Локальная панель управления контейнерами</div>
+
+    <form id="setup-form" hidden>
+      <div class="notice">Первый запуск. Введите одноразовый токен из файла <code>setup-token</code>.</div>
+      <label for="setup-token">Setup token</label>
+      <input id="setup-token" type="password" autocomplete="off" required>
+      <label for="setup-user">Логин</label>
+      <input id="setup-user" type="text" value="admin" autocomplete="username" required>
+      <label for="setup-pass">Пароль (минимум 10 символов)</label>
+      <input id="setup-pass" type="password" minlength="10" autocomplete="new-password" required>
+      <button class="btn primary btn-wide" type="submit">Создать панель</button>
+    </form>
+
+    <form id="login-form" hidden>
+      <label for="login-user">Логин</label>
+      <input id="login-user" type="text" autocomplete="username" required>
+      <label for="login-pass">Пароль</label>
+      <input id="login-pass" type="password" autocomplete="current-password" required>
+      <button class="btn primary btn-wide" type="submit">Войти</button>
+    </form>
+
+    <div id="auth-notice" class="notice" hidden></div>
+  </div>
+</section>
+
+<section id="app-view" class="shell" hidden>
+  <header class="topbar">
+    <div class="left">
+      <div class="logo">⛨ <b>HOMELAB</b> CONTROL PLANE</div>
+      <span id="readonly-badge" class="badge readonly">read-only</span>
+      <span id="user-label" class="badge"></span>
+    </div>
+    <button id="logout" class="btn danger" type="button">Выйти</button>
+  </header>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="catalog" type="button">Каталог</button>
+    <button class="tab" data-tab="containers" type="button">Контейнеры</button>
+    <button class="tab" data-tab="events" type="button">События</button>
+  </div>
+
+  <main id="tab-catalog">
+    <div class="toolbar">
+      <input id="search" type="search" placeholder="Поиск: Dozzle, документы, media…" autocomplete="off">
+      <select id="category">
+        <option value="">Все категории</option>
+      </select>
+      <button id="refresh-apps" class="btn" type="button">Обновить</button>
+    </div>
+    <div id="apps-grid" class="grid"></div>
+  </main>
+
+  <main id="tab-containers" hidden>
+    <div class="toolbar">
+      <button id="refresh-containers" class="btn" type="button">Обновить</button>
+      <span class="meta">Только просмотр. Существующие контейнеры не изменяются.</span>
+    </div>
+    <div id="containers-list"></div>
+  </main>
+
+  <main id="tab-events" hidden>
+    <div class="toolbar">
+      <button id="refresh-events" class="btn" type="button">Обновить</button>
+    </div>
+    <div id="events-list"></div>
+  </main>
+</section>
+
+<div id="toast" class="toast" hidden></div>
+
+<script>
+(function () {
+  const API_BASE = window.location.pathname.startsWith('/apps')
+    ? '/api/control-plane'
+    : '/api';
+  let csrf = '';
+  let readOnly = true;
+  let authenticated = false;
+  let currentTab = 'catalog';
+  let toastTimer = null;
+
+  const $ = (id) => document.getElementById(id);
+  const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
+
+  function toast(message, isError) {
+    const el = $('toast');
+    el.textContent = message;
+    el.classList.toggle('error', !!isError);
+    el.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.hidden = true; }, 4500);
+  }
+
+  function notice(message, kind) {
+    const el = $('auth-notice');
+    el.textContent = message;
+    el.className = 'notice' + (kind ? ' ' + kind : '');
+    el.hidden = false;
+  }
+
+  async function api(path, options) {
+    const opts = Object.assign({ credentials: 'same-origin', cache: 'no-store' }, options || {});
+    opts.headers = Object.assign({}, opts.headers || {});
+    if (opts.body && !opts.headers['Content-Type']) opts.headers['Content-Type'] = 'application/json';
+    if (csrf) opts.headers['X-CSRF-Token'] = csrf;
+    const response = await fetch(API_BASE + path, opts);
+    if (response.status === 401) {
+      authenticated = false;
+      showAuth(false);
+      throw new Error('Нужен вход');
+    }
+    const text = await response.text();
+    let data = null;
+    try { data = text ? JSON.parse(text) : null; } catch (_) { data = null; }
+    if (!response.ok) {
+      throw new Error((data && data.detail) || ('HTTP ' + response.status));
+    }
+    return data;
+  }
+
+  function showAuth(setup) {
+    $('auth-view').hidden = false;
+    $('app-view').hidden = true;
+    $('setup-form').hidden = !setup;
+    $('login-form').hidden = setup;
+    $('auth-notice').hidden = true;
+  }
+
+  function showApp() {
+    $('auth-view').hidden = true;
+    $('app-view').hidden = false;
+    $('readonly-badge').hidden = !readOnly;
+    $('user-label').textContent = 'admin';
+  }
+
+  async function loadAuthStatus() {
+    try {
+      const status = await api('/auth/status');
+      readOnly = !!status.read_only;
+      if (status.setup_required) {
+        showAuth(true);
+        return;
+      }
+      if (status.authenticated) {
+        csrf = status.csrf_token || csrf;
+        authenticated = true;
+        showApp();
+        await Promise.all([loadApps(), loadContainers(), loadEvents()]);
+        return;
+      }
+      showAuth(false);
+    } catch (error) {
+      showAuth(false);
+      notice(error.message || 'Панель недоступна', 'error');
+    }
+  }
+
+  $('setup-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    try {
+      const data = await api('/auth/setup', {
+        method: 'POST',
+        body: JSON.stringify({
+          token: $('setup-token').value,
+          username: $('setup-user').value,
+          password: $('setup-pass').value
+        })
+      });
+      csrf = data.csrf_token || '';
+      authenticated = true;
+      showApp();
+      await Promise.all([loadApps(), loadContainers(), loadEvents()]);
+      toast('Панель настроена');
+    } catch (error) {
+      notice(error.message, 'error');
+    }
+  });
+
+  $('login-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    try {
+      const data = await api('/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({
+          username: $('login-user').value,
+          password: $('login-pass').value
+        })
+      });
+      csrf = data.csrf_token || '';
+      authenticated = true;
+      showApp();
+      await Promise.all([loadApps(), loadContainers(), loadEvents()]);
+    } catch (error) {
+      notice(error.message, 'error');
+    }
+  });
+
+  $('logout').addEventListener('click', async () => {
+    try { await api('/auth/logout', { method: 'POST' }); } catch (_) {}
+    csrf = '';
+    authenticated = false;
+    showAuth(false);
+  });
+
+  async function loadApps() {
+    const query = $('search').value.trim();
+    const category = $('category').value;
+    const params = new URLSearchParams();
+    if (query) params.set('q', query);
+    if (category) params.set('category', category);
+    const data = await api('/apps?' + params.toString());
+    readOnly = !!data.read_only;
+    $('readonly-badge').hidden = !readOnly;
+    renderCategories(data.apps);
+    renderApps(data.apps);
+  }
+
+  function renderCategories(apps) {
+    const select = $('category');
+    if (select.options.length > 1) return;
+    const categories = [...new Set(apps.map((app) => app.category))].sort();
+    for (const category of categories) {
+      const option = document.createElement('option');
+      option.value = category;
+      option.textContent = category;
+      select.appendChild(option);
+    }
+  }
+
+  function renderApps(apps) {
+    const grid = $('apps-grid');
+    if (!apps.length) {
+      grid.innerHTML = '<div class="empty">Ничего не найдено</div>';
+      return;
+    }
+    grid.innerHTML = '';
+    for (const app of apps) {
+      const card = document.createElement('article');
+      card.className = 'card';
+      const stateLabel = app.installed ? 'установлено' : (app.requires_upgrade ? 'нужен апгрейд' : 'не установлено');
+      const stateClass = app.installed ? 'installed' : (app.requires_upgrade ? 'blocked' : '');
+      const disabled = app.installed || readOnly || !app.can_install;
+      const reason = app.install_blocked_reason || (readOnly ? 'read-only режим' : '');
+      card.innerHTML = `
+        <div class="card-head">
+          <div class="card-title"><span class="card-icon">${escapeHtml(app.icon || '📦')}</span>${escapeHtml(app.name)}</div>
+          <span class="state ${stateClass}">${escapeHtml(stateLabel)}</span>
+        </div>
+        <div class="card-desc">${escapeHtml(app.description)}</div>
+        <div class="meta">${app.min_ram_mb} МБ RAM · ${app.disk_gb} ГБ · ${escapeHtml(app.category)}</div>
+        <div class="card-actions">
+          <button class="btn" type="button" ${disabled ? 'disabled' : ''}>${app.installed ? 'Установлено' : 'Установить'}</button>
+        </div>
+        ${reason ? `<div class="meta" style="margin-top:7px">${escapeHtml(reason)}</div>` : ''}
+      `;
+      const button = card.querySelector('button');
+      if (button && !disabled) {
+        button.addEventListener('click', () => installApp(app.id));
+      }
+      grid.appendChild(card);
+    }
+  }
+
+  async function installApp(appId) {
+    try {
+      await api('/apps/' + encodeURIComponent(appId) + '/install', { method: 'POST' });
+      toast('Установка запущена');
+      await loadApps();
+    } catch (error) {
+      toast(error.message, true);
+    }
+  }
+
+  async function loadContainers() {
+    const target = $('containers-list');
+    try {
+      const data = await api('/containers');
+      if (!data.containers.length) {
+        target.innerHTML = '<div class="empty">Контейнеры не найдены</div>';
+        return;
+      }
+      const rows = data.containers.map((container) => `
+        <tr>
+          <td><span class="dot ${escapeHtml(container.state)}"></span>${escapeHtml(container.name)}</td>
+          <td>${escapeHtml(container.image)}</td>
+          <td>${escapeHtml(container.state)}</td>
+          <td>${escapeHtml(container.project || '—')}</td>
+        </tr>`).join('');
+      target.innerHTML = `<table class="table"><thead><tr><th>Имя</th><th>Образ</th><th>Состояние</th><th>Проект</th></tr></thead><tbody>${rows}</tbody></table>`;
+    } catch (error) {
+      target.innerHTML = `<div class="empty">${escapeHtml(error.message)}</div>`;
+    }
+  }
+
+  async function loadEvents() {
+    const target = $('events-list');
+    try {
+      const data = await api('/events?limit=100');
+      if (!data.events.length) {
+        target.innerHTML = '<div class="empty">Событий пока нет</div>';
+        return;
+      }
+      target.innerHTML = data.events.map((event) => `
+        <div class="event">
+          <small>${escapeHtml(event.created_at)} · ${escapeHtml(event.level)} · ${escapeHtml(event.action)}</small>
+          <div>${escapeHtml(event.message)}</div>
+        </div>`).join('');
+    } catch (error) {
+      target.innerHTML = `<div class="empty">${escapeHtml(error.message)}</div>`;
+    }
+  }
+
+  document.querySelectorAll('.tab').forEach((tab) => {
+    tab.addEventListener('click', () => {
+      currentTab = tab.dataset.tab;
+      document.querySelectorAll('.tab').forEach((item) => item.classList.toggle('active', item === tab));
+      $('tab-catalog').hidden = currentTab !== 'catalog';
+      $('tab-containers').hidden = currentTab !== 'containers';
+      $('tab-events').hidden = currentTab !== 'events';
+      if (currentTab === 'containers') loadContainers();
+      if (currentTab === 'events') loadEvents();
+    });
+  });
+
+  let searchTimer = null;
+  $('search').addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => loadApps().catch((error) => toast(error.message, true)), 250);
+  });
+  $('category').addEventListener('change', () => loadApps().catch((error) => toast(error.message, true)));
+  $('refresh-apps').addEventListener('click', () => loadApps().catch((error) => toast(error.message, true)));
+  $('refresh-containers').addEventListener('click', () => loadContainers());
+  $('refresh-events').addEventListener('click', () => loadEvents());
+
+  loadAuthStatus();
+})();
+</script>
+</body>
+</html>

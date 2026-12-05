@@ -1,0 +1,26 @@
+[Unit]
+Description=HomeLab Control Plane
+Documentation=https://github.com/ignatyevnik/auto-homelib
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=simple
+User=homelab-control-plane
+Group=homelab-control-plane
+WorkingDirectory=/opt/homelab-control-plane/backend
+EnvironmentFile=/etc/homelab-control-plane.env
+ExecStart=/opt/homelab-control-plane/backend/.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8095
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=20
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/var/lib/homelab-control-plane
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

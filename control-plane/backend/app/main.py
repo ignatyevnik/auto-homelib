@@ -2,9 +2,11 @@ from __future__ import annotations
 
 import sqlite3
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any, AsyncIterator, Iterator
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response, status
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from .auth import (
@@ -297,6 +299,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             status_code=status.HTTP_501_NOT_IMPLEMENTED,
             detail=f"installation for {app_id} is not implemented in this scaffold",
         )
+
+    static_dir = Path(__file__).resolve().parent / "static"
+    if static_dir.is_dir():
+        app.mount("/", StaticFiles(directory=str(static_dir), html=True), name="static")
 
     return app
 
