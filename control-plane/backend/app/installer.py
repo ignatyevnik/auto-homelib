@@ -377,7 +377,20 @@ class ApplicationManager:
         (backup_dir / "compose.rollback.json").write_text(
             json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8"
         )
+        self._prune_backups(app_id)
         return backup_dir
+
+    def _prune_backups(self, app_id: str) -> None:
+        backups_root = self.root / app_id / "backups"
+        if not backups_root.exists():
+            return
+        backups = sorted(
+            (path for path in backups_root.iterdir() if path.is_dir()),
+            key=lambda path: path.name,
+        )
+        keep = max(1, self.settings.backup_retention)
+        for old in backups[:-keep]:
+            shutil.rmtree(old, ignore_errors=True)
 
     def _wait_healthy(self, app_id: str, timeout: int = 25) -> bool:
         name = f"homelab-app-{app_id}"

@@ -32,6 +32,7 @@ class Settings:
     secure_cookies: bool
     read_only: bool
     allow_install: bool
+    backup_retention: int
     ram_mb: int
     reserve_mb: int
     upgrade_pending: bool
@@ -57,6 +58,7 @@ def load_settings() -> Settings:
         secure_cookies=_bool("CONTROL_PLANE_SECURE_COOKIES"),
         read_only=_bool("CONTROL_PLANE_READ_ONLY", True),
         allow_install=_bool("CONTROL_PLANE_ALLOW_INSTALL", False),
+        backup_retention=max(1, _int("CONTROL_PLANE_BACKUP_RETENTION", 5)),
         ram_mb=_int("CONTROL_PLANE_RAM_MB", 16384),
         reserve_mb=_int("CONTROL_PLANE_RESERVE_MB", 4096),
         upgrade_pending=_bool("CONTROL_PLANE_UPGRADE_PENDING", True),

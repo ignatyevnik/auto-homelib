@@ -29,6 +29,7 @@ def settings(tmp_path: Path) -> Settings:
         secure_cookies=False,
         read_only=True,
         allow_install=False,
+        backup_retention=5,
         ram_mb=16384,
         reserve_mb=4096,
         upgrade_pending=True,
@@ -122,3 +123,16 @@ def test_multi_service_compose_payload(settings: Settings, tmp_path: Path) -> No
     env = payload["services"]["main"]["environment"]
     assert env["PAPERLESS_DBPASS"]
     assert "__PAPERLESS_DB_PASSWORD__" not in env["PAPERLESS_DBPASS"]
+
+
+def test_old_update_backups_are_pruned(settings: Settings, tmp_path: Path) -> None:
+    manager = ApplicationManager(settings)
+    manager.root = tmp_path / "control"
+    backups = manager.root / "dozzle" / "backups"
+    backups.mkdir(parents=True)
+    for index in range(7):
+        (backups / f"20260101-00000{index}").mkdir()
+    manager._prune_backups("dozzle")
+    remaining = sorted(path.name for path in backups.iterdir() if path.is_dir())
+    assert len(remaining) == 5
+    assert remaining[0].endswith("2")
