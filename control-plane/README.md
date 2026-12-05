@@ -11,6 +11,7 @@
 - **backend**: FastAPI + SQLite + авторизация + read-only Docker;
 - **frontend**: страница `/apps/` — setup/login, каталог, поиск, контейнеры, события;
 - **установка**: 8 single-container приложений, start/stop/restart, autostart;
+- **обновления**: кнопка проверки digest, без автоматического применения;
 - **deployment**: socket-proxy, systemd, nginx snippet, install/rollback;
 - **документация**: архитектура, API, безопасность.
 

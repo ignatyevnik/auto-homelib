@@ -433,7 +433,8 @@ input:focus, select:focus { border-color: var(--accent-2); }
       const actionButtons = app.installed
         ? `<button class="btn" data-action="start" type="button">Старт</button>
            <button class="btn" data-action="stop" type="button">Стоп</button>
-           <button class="btn" data-action="restart" type="button">Рестарт</button>`
+           <button class="btn" data-action="restart" type="button">Рестарт</button>
+           <button class="btn" data-action="update-check" type="button">Обновление</button>`
         : `<button class="btn" data-action="install" type="button" ${installDisabled ? 'disabled' : ''}>${app.installed ? 'Установлено' : 'Установить'}</button>`;
       card.innerHTML = `
         <div class="card-head">
@@ -448,6 +449,7 @@ input:focus, select:focus { border-color: var(--accent-2); }
       card.querySelectorAll('button').forEach((button) => {
         button.addEventListener('click', () => {
           if (button.dataset.action === 'install') installApp(app.id);
+          else if (button.dataset.action === 'update-check') checkUpdate(app.id);
           else controlApp(app.id, button.dataset.action);
         });
       });
@@ -471,6 +473,19 @@ input:focus, select:focus { border-color: var(--accent-2); }
       toast(action === 'stop' ? 'Остановлено' : 'Команда отправлена');
       await loadApps();
       await loadContainers();
+    } catch (error) {
+      toast(error.message, true);
+    }
+  }
+
+  async function checkUpdate(appId) {
+    try {
+      const result = await api('/apps/' + encodeURIComponent(appId) + '/update/check', { method: 'POST' });
+      if (result.update_available) {
+        toast('Есть обновление: ' + result.remote_digest);
+      } else {
+        toast('Обновлений нет');
+      }
     } catch (error) {
       toast(error.message, true);
     }

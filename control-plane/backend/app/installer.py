@@ -233,3 +233,33 @@ class ApplicationManager:
             except InstallError as exc:
                 log_event(connection, "autostart_failed", str(exc), app_id=app_id, level="error")
         connection.commit()
+
+    def check_update(self, app: dict[str, Any]) -> dict[str, Any]:
+        image = self._main_image(app)
+        local_result = self._docker(["image", "inspect", "--format", "{{index .RepoDigests 0}}", image])
+        if local_result.returncode != 0:
+            raise InstallError((local_result.stderr or "image is not loaded").strip())
+        local_ref = local_result.stdout.strip()
+        local_digest = local_ref.split("@", 1)[1] if "@" in local_ref else local_ref
+
+        if not shutil.which("skopeo"):
+            raise InstallError("skopeo is required to check updates (apt install skopeo)")
+        try:
+            remote = subprocess.run(
+                ["skopeo", "inspect", "--format", "{{.Digest}}", f"docker://{image}"],
+                capture_output=True,
+                text=True,
+                timeout=30,
+                check=False,
+            )
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise InstallError(f"skopeo failed: {exc}") from exc
+        if remote.returncode != 0:
+            raise InstallError((remote.stderr or "registry lookup failed").strip())
+        remote_digest = remote.stdout.strip()
+        return {
+            "image": image,
+            "current_digest": local_digest,
+            "remote_digest": remote_digest,
+            "update_available": bool(remote_digest and remote_digest != local_digest),
+        }

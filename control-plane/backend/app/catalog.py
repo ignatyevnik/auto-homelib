@@ -65,6 +65,8 @@ def install_block_reason(
 ) -> str | None:
     if app.get("requires_upgrade") and settings.upgrade_pending:
         return "requires RAM/SSD upgrade"
+    if not app.get("install"):
+        return "install recipe is not ready yet"
     available = settings.ram_mb - settings.reserve_mb
     if int(app.get("min_ram_mb", 0)) > available:
         return f"needs {app['min_ram_mb']} MB RAM, only {available} MB in budget"
