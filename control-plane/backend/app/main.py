@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import asyncio
+import json
 import sqlite3
 import threading
 from contextlib import asynccontextmanager
@@ -7,6 +9,7 @@ from pathlib import Path
 from typing import Any, AsyncIterator, Iterator
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response, status
+from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -349,6 +352,31 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             ) from exc
         return {"logs": logs, "tail": max(10, min(tail, 1000))}
 
+    @app.get("/api/containers/{container_id}/logs/stream")
+    async def stream_container_logs(
+        container_id: str,
+        request: Request,
+        _: sqlite3.Row = Depends(current_session),
+    ) -> StreamingResponse:
+        async def generator() -> AsyncIterator[str]:
+            previous = ""
+            while not await request.is_disconnected():
+                try:
+                    text = await request.app.state.docker.logs(container_id, 200)
+                except DockerUnavailable as exc:
+                    yield f"data: {json.dumps({'error': str(exc)})}\n\n"
+                    break
+                if text != previous:
+                    yield f"data: {json.dumps({'logs': text}, ensure_ascii=False)}\n\n"
+                    previous = text
+                await asyncio.sleep(2)
+
+        return StreamingResponse(
+            generator(),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
+
     @app.get("/api/events")
     def events(
         limit: int = 100,
@@ -374,6 +402,26 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "upgrade_pending": settings.upgrade_pending,
             "session_ttl_seconds": settings.session_ttl_seconds,
         }
+
+    @app.get("/api/storage")
+    def storage(
+        request: Request,
+        connection: sqlite3.Connection = Depends(get_connection),
+        _: sqlite3.Row = Depends(current_session),
+    ) -> dict[str, Any]:
+        return request.app.state.manager.usage(connection)
+
+    @app.post("/api/apps/{app_id}/cleanup")
+    def cleanup_app(
+        app_id: str,
+        request: Request,
+        connection: sqlite3.Connection = Depends(get_connection),
+        _: sqlite3.Row = Depends(require_csrf),
+    ) -> dict[str, Any]:
+        try:
+            return request.app.state.manager.cleanup(connection, app_id)
+        except InstallError as exc:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
     @app.post("/api/apps/{app_id}/install")
     def install_app(

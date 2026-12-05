@@ -272,6 +272,7 @@ input:focus, select:focus { border-color: var(--accent-2); }
         <option value="">Все категории</option>
       </select>
       <button id="refresh-apps" class="btn" type="button">Обновить</button>
+      <span id="storage-info" class="meta"></span>
     </div>
     <div id="apps-grid" class="grid"></div>
   </main>
@@ -451,6 +452,21 @@ input:focus, select:focus { border-color: var(--accent-2); }
     $('readonly-badge').hidden = !readOnly;
     renderCategories(data.apps);
     renderApps(data.apps);
+    loadStorage().catch(() => {});
+  }
+
+  function formatBytes(bytes) {
+    if (!Number.isFinite(bytes) || bytes <= 0) return '0';
+    if (bytes >= 1024 ** 3) return (bytes / 1024 ** 3).toFixed(1) + ' ГБ';
+    if (bytes >= 1024 ** 2) return (bytes / 1024 ** 2).toFixed(0) + ' МБ';
+    return Math.round(bytes / 1024) + ' КБ';
+  }
+
+  async function loadStorage() {
+    const data = await api('/storage');
+    const el = $('storage-info');
+    if (!el) return;
+    el.textContent = `HDD2: свободно ${formatBytes(data.free_bytes)} · appdata ${formatBytes(data.used_bytes)} / ${data.quota_gb} ГБ`;
   }
 
   function renderCategories(apps) {
@@ -606,19 +622,56 @@ input:focus, select:focus { border-color: var(--accent-2); }
     }
   }
 
+  let logStream = null;
+
+  function closeLogs() {
+    if (logStream) {
+      logStream.close();
+      logStream = null;
+    }
+    $('logs-modal').hidden = true;
+  }
+
   async function showLogs(containerId, name) {
+    closeLogs();
     $('logs-title').textContent = 'Логи: ' + name;
     $('logs-body').textContent = 'Загрузка…';
     $('logs-modal').hidden = false;
-    try {
-      const data = await api('/containers/' + encodeURIComponent(containerId) + '/logs?tail=200');
-      $('logs-body').textContent = data.logs || '(пусто)';
-    } catch (error) {
-      $('logs-body').textContent = error.message;
+    if (!window.EventSource) {
+      try {
+        const data = await api('/containers/' + encodeURIComponent(containerId) + '/logs?tail=200');
+        $('logs-body').textContent = data.logs || '(пусто)';
+      } catch (error) {
+        $('logs-body').textContent = error.message;
+      }
+      return;
     }
+    logStream = new EventSource(API_BASE + '/containers/' + encodeURIComponent(containerId) + '/logs/stream');
+    logStream.onmessage = (event) => {
+      try {
+        const payload = JSON.parse(event.data);
+        if (payload.error) {
+          $('logs-body').textContent = payload.error;
+          return;
+        }
+        $('logs-body').textContent = payload.logs || '(пусто)';
+      } catch (_) {}
+    };
+    logStream.onerror = async () => {
+      if (logStream) {
+        logStream.close();
+        logStream = null;
+      }
+      try {
+        const data = await api('/containers/' + encodeURIComponent(containerId) + '/logs?tail=200');
+        $('logs-body').textContent = data.logs || '(пусто)';
+      } catch (error) {
+        $('logs-body').textContent = error.message;
+      }
+    };
   }
 
-  $('logs-close').addEventListener('click', () => { $('logs-modal').hidden = true; });
+  $('logs-close').addEventListener('click', closeLogs);
 
   async function loadEvents() {
     const target = $('events-list');

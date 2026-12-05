@@ -28,7 +28,7 @@ class ApplicationManager:
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
         self.root = Path("/var/lib/homelab-control-plane/apps")
-        self.apps_root = Path("/mnt/hdd2/docker/apps")
+        self.apps_root = settings.appdata_root
 
     def compose_path(self, app_id: str) -> Path:
         return self.root / app_id / "compose.json"
@@ -254,6 +254,21 @@ class ApplicationManager:
             if not self._port_free(int(port["host"])):
                 raise InstallError(f"host port {port['host']} is already in use")
 
+        self.apps_root.mkdir(parents=True, exist_ok=True)
+        app_dir = self.apps_root / app_id
+        current_bytes = self._dir_size(app_dir)
+        requested_bytes = int(app.get("disk_gb", 0)) * 1024**3
+        if current_bytes + requested_bytes > self.settings.appdata_quota_gb * 1024**3:
+            raise InstallError(
+                f"appdata quota exceeded: {self.settings.appdata_quota_gb} GB per app"
+            )
+        try:
+            free = shutil.disk_usage(self.apps_root).free
+            if free < self.settings.min_free_disk_gb * 1024**3:
+                raise InstallError("not enough free disk for a safe install")
+        except OSError as exc:
+            raise InstallError(f"cannot check free disk: {exc}") from exc
+
         payload = self._compose_payload(app)
         path = self.compose_path(app_id)
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -391,6 +406,52 @@ class ApplicationManager:
         keep = max(1, self.settings.backup_retention)
         for old in backups[:-keep]:
             shutil.rmtree(old, ignore_errors=True)
+
+    def _dir_size(self, path: Path) -> int:
+        total = 0
+        if not path.exists():
+            return 0
+        for root, _, files in os.walk(path):
+            for name in files:
+                try:
+                    total += (Path(root) / name).stat().st_size
+                except OSError:
+                    pass
+        return total
+
+    def usage(self, connection: sqlite3.Connection) -> dict[str, Any]:
+        apps: list[dict[str, Any]] = []
+        rows = connection.execute("SELECT id FROM apps WHERE installed = 1 ORDER BY id").fetchall()
+        used = 0
+        for row in rows:
+            size = self._dir_size(self.apps_root / row["id"])
+            used += size
+            apps.append({"id": row["id"], "bytes": size})
+        try:
+            disk = shutil.disk_usage(self.apps_root)
+            free = disk.free
+            total = disk.total
+        except OSError:
+            free = 0
+            total = 0
+        return {
+            "apps": apps,
+            "used_bytes": used,
+            "free_bytes": free,
+            "total_bytes": total,
+            "quota_gb": self.settings.appdata_quota_gb,
+            "quota_bytes": self.settings.appdata_quota_gb * 1024**3,
+        }
+
+    def cleanup(self, connection: sqlite3.Connection, app_id: str) -> dict[str, Any]:
+        row = connection.execute("SELECT * FROM apps WHERE id = ?", (app_id,)).fetchone()
+        if not row or not row["installed"]:
+            raise InstallError("app is not installed")
+        before = self._dir_size(self.root / app_id / "backups")
+        self._prune_backups(app_id)
+        after = self._dir_size(self.root / app_id / "backups")
+        log_event(connection, "cleanup", f"cleaned backups for {app_id}", app_id=app_id)
+        return {"app_id": app_id, "freed_bytes": max(0, before - after)}
 
     def _wait_healthy(self, app_id: str, timeout: int = 25) -> bool:
         name = f"homelab-app-{app_id}"

@@ -67,6 +67,9 @@ GET  /api/containers
 POST /api/containers/{id}/import
 DELETE /api/containers/{id}/import
 GET  /api/containers/{id}/logs
+GET  /api/containers/{id}/logs/stream
+GET  /api/storage
+POST /api/apps/{id}/cleanup
 GET  /api/events
 GET  /api/settings
 POST /api/apps/{id}/install
@@ -111,7 +114,9 @@ Docker API.
 - проверка обновлений и применение с откатом — для managed приложений;
 - импорт существующих контейнеров в read-only реализован;
 - импортированные контейнеры не управляются панелью;
-- frontend показывает логи контейнеров (последние 200 строк).
+- frontend показывает логи контейнеров (SSE, fallback — последние 200 строк);
+- appdata quota и минимальный свободный диск проверяются при установке;
+- старые update-бэкапы чистятся по retention.
 
 `CONTROL_PLANE_ALLOW_INSTALL=false` по умолчанию. После теста в read-only
 включите `true`, и установка станет доступна; существующие контейнеры всё

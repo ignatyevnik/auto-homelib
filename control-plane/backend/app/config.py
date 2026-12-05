@@ -35,6 +35,9 @@ class Settings:
     backup_retention: int
     ram_mb: int
     reserve_mb: int
+    appdata_root: Path
+    appdata_quota_gb: int
+    min_free_disk_gb: int
     upgrade_pending: bool
     docker_host: str
     docker_api_version: str
@@ -61,6 +64,9 @@ def load_settings() -> Settings:
         backup_retention=max(1, _int("CONTROL_PLANE_BACKUP_RETENTION", 5)),
         ram_mb=_int("CONTROL_PLANE_RAM_MB", 16384),
         reserve_mb=_int("CONTROL_PLANE_RESERVE_MB", 4096),
+        appdata_root=Path(os.environ.get("CONTROL_PLANE_APPDATA_ROOT", "/mnt/hdd2/docker/apps")),
+        appdata_quota_gb=max(1, _int("CONTROL_PLANE_APPDATA_QUOTA_GB", 50)),
+        min_free_disk_gb=max(1, _int("CONTROL_PLANE_MIN_FREE_DISK_GB", 5)),
         upgrade_pending=_bool("CONTROL_PLANE_UPGRADE_PENDING", True),
         docker_host=os.environ.get("DOCKER_HOST", "tcp://127.0.0.1:2375"),
         docker_api_version=os.environ.get("CONTROL_PLANE_DOCKER_API", "v1.41"),
