@@ -1,0 +1,141 @@
+{
+  "schema": 1,
+  "generated_for": "home-lab control plane",
+  "notes": "Image catalog for offline prefetch. Application services are installed later; prefetch only stores OCI archives on HDD2.",
+  "apps": [
+    {
+      "id": "dozzle",
+      "name": "Dozzle",
+      "category": "operations",
+      "description": "Веб-просмотр логов Docker-контейнеров",
+      "icon": "🐳",
+      "min_ram_mb": 64,
+      "disk_gb": 1,
+      "requires_upgrade": false,
+      "images": [
+        { "ref": "amir20/dozzle:v11.6.0", "role": "main" }
+      ]
+    },
+    {
+      "id": "uptime-kuma",
+      "name": "Uptime Kuma",
+      "category": "monitoring",
+      "description": "Мониторинг доступности сервисов и уведомления",
+      "icon": "📈",
+      "min_ram_mb": 256,
+      "disk_gb": 2,
+      "requires_upgrade": false,
+      "images": [
+        { "ref": "louislam/uptime-kuma:2.5.13", "role": "main" }
+      ]
+    },
+    {
+      "id": "vaultwarden",
+      "name": "Vaultwarden",
+      "category": "security",
+      "description": "Лёгкий совместимый сервер Bitwarden",
+      "icon": "🔐",
+      "min_ram_mb": 128,
+      "disk_gb": 2,
+      "requires_upgrade": false,
+      "images": [
+        { "ref": "vaultwarden/server:1.37.5", "role": "main" }
+      ]
+    },
+    {
+      "id": "gitea",
+      "name": "Gitea",
+      "category": "development",
+      "description": "Локальный Git-сервер для проектов и портфолио",
+      "icon": "🦊",
+      "min_ram_mb": 512,
+      "disk_gb": 5,
+      "requires_upgrade": false,
+      "images": [
+        { "ref": "gitea/gitea:28.4.0", "role": "main" }
+      ]
+    },
+    {
+      "id": "paperless-ngx",
+      "name": "Paperless-ngx",
+      "category": "documents",
+      "description": "Документы, OCR, теги и полнотекстовый поиск",
+      "icon": "📄",
+      "min_ram_mb": 1536,
+      "disk_gb": 10,
+      "requires_upgrade": true,
+      "images": [
+        { "ref": "ghcr.io/paperless-ngx/paperless-ngx:2", "role": "main" },
+        { "ref": "docker.io/library/postgres:16-alpine", "role": "database" },
+        { "ref": "docker.io/library/redis:7-alpine", "role": "redis" },
+        { "ref": "docker.io/gotenberg/gotenberg:8", "role": "gotenberg" },
+        { "ref": "docker.io/apache/tika:latest", "role": "tika" }
+      ]
+    },
+    {
+      "id": "jellyfin",
+      "name": "Jellyfin",
+      "category": "media",
+      "description": "Медиасервер с транскодингом через GTX 1050 Ti",
+      "icon": "🎬",
+      "min_ram_mb": 512,
+      "disk_gb": 5,
+      "requires_upgrade": true,
+      "images": [
+        { "ref": "jellyfin/jellyfin:12.4", "role": "main" }
+      ]
+    },
+    {
+      "id": "linkding",
+      "name": "Linkding",
+      "category": "productivity",
+      "description": "Личные закладки с тегами и поиском",
+      "icon": "🔖",
+      "min_ram_mb": 128,
+      "disk_gb": 1,
+      "requires_upgrade": false,
+      "images": [
+        { "ref": "sissbruecker/linkding:1.47.0", "role": "main" }
+      ]
+    },
+    {
+      "id": "freshrss",
+      "name": "FreshRSS",
+      "category": "productivity",
+      "description": "Локальный RSS-агрегатор",
+      "icon": "📰",
+      "min_ram_mb": 256,
+      "disk_gb": 2,
+      "requires_upgrade": false,
+      "images": [
+        { "ref": "freshrss/freshrss:1.31.0", "role": "main" }
+      ]
+    },
+    {
+      "id": "it-tools",
+      "name": "IT-Tools",
+      "category": "development",
+      "description": "Набор утилит для разработчика",
+      "icon": "🛠️",
+      "min_ram_mb": 64,
+      "disk_gb": 1,
+      "requires_upgrade": false,
+      "images": [
+        { "ref": "corentinth/it-tools:2024.10.22-7ca5933", "role": "main" }
+      ]
+    },
+    {
+      "id": "minio",
+      "name": "MinIO",
+      "category": "storage",
+      "description": "S3-совместимое хранилище для бэкапов",
+      "icon": "🪣",
+      "min_ram_mb": 512,
+      "disk_gb": 10,
+      "requires_upgrade": true,
+      "images": [
+        { "ref": "quay.io/minio/minio:latest", "role": "main" }
+      ]
+    }
+  ]
+}
