@@ -10,7 +10,7 @@
 - **образы**: каталог 10 приложений, 14 образов, OCI prefetch/load/verify;
 - **backend**: FastAPI + SQLite + авторизация + read-only Docker;
 - **frontend**: страница `/apps/` — setup/login, каталог, поиск, контейнеры, события;
-- **установка**: 8 single-container приложений, start/stop/restart, autostart;
+- **установка**: 10 приложений каталога, включая multi-service Paperless-ngx и MinIO;
 - **обновления**: проверка digest, ручное применение с backup/rollback;
 - **deployment**: socket-proxy, systemd, nginx snippet, install/rollback;
 - **документация**: архитектура, API, безопасность.

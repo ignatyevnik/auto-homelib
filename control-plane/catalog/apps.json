@@ -171,7 +171,126 @@
           "ref": "docker.io/apache/tika:latest",
           "role": "tika"
         }
-      ]
+      ],
+      "install": {
+        "secrets": [
+          "PAPERLESS_DB_PASSWORD"
+        ],
+        "services": {
+          "main": {
+            "image": "ghcr.io/paperless-ngx/paperless-ngx:3.5.1",
+            "container_name": "homelab-app-paperless-ngx",
+            "ports": [
+              {
+                "host": 8000,
+                "container": 8000
+              }
+            ],
+            "volumes": [
+              {
+                "source": "data",
+                "target": "/usr/src/paperless/data"
+              },
+              {
+                "source": "media",
+                "target": "/usr/src/paperless/media"
+              },
+              {
+                "source": "consume",
+                "target": "/usr/src/paperless/consume"
+              }
+            ],
+            "environment": {
+              "PAPERLESS_REDIS": "redis://redis:6379",
+              "PAPERLESS_DBENGINE": "postgresql",
+              "PAPERLESS_DBHOST": "database",
+              "PAPERLESS_DBPORT": "5432",
+              "PAPERLESS_DBNAME": "paperless",
+              "PAPERLESS_DBUSER": "paperless",
+              "PAPERLESS_DBPASS": "__PAPERLESS_DB_PASSWORD__",
+              "PAPERLESS_URL": "http://192.168.1.94:8000",
+              "PAPERLESS_TIME_ZONE": "Europe/Moscow",
+              "PAPERLESS_OCR_LANGUAGE": "rus+eng",
+              "USERMAP_UID": "1000",
+              "USERMAP_GID": "1000"
+            },
+            "depends_on": {
+              "database": {
+                "condition": "service_healthy"
+              },
+              "redis": {
+                "condition": "service_healthy"
+              },
+              "gotenberg": {
+                "condition": "service_started"
+              },
+              "tika": {
+                "condition": "service_started"
+              }
+            },
+            "healthcheck": {
+              "test": [
+                "CMD-SHELL",
+                "curl -fsS http://localhost:8000/ || exit 1"
+              ],
+              "interval": "30s",
+              "timeout": "10s",
+              "retries": 10,
+              "start_period": "60s"
+            },
+            "mem_limit_mb": 1024
+          },
+          "database": {
+            "image": "docker.io/library/postgres:16-alpine",
+            "container_name": "homelab-app-paperless-db",
+            "volumes": [
+              {
+                "source": "database",
+                "target": "/var/lib/postgresql/data"
+              }
+            ],
+            "environment": {
+              "POSTGRES_DB": "paperless",
+              "POSTGRES_USER": "paperless",
+              "POSTGRES_PASSWORD": "__PAPERLESS_DB_PASSWORD__"
+            },
+            "healthcheck": {
+              "test": [
+                "CMD-SHELL",
+                "pg_isready -U paperless -d paperless"
+              ],
+              "interval": "10s",
+              "timeout": "5s",
+              "retries": 10
+            },
+            "mem_limit_mb": 384
+          },
+          "redis": {
+            "image": "docker.io/library/redis:7-alpine",
+            "container_name": "homelab-app-paperless-redis",
+            "healthcheck": {
+              "test": [
+                "CMD-SHELL",
+                "redis-cli ping | grep -q PONG"
+              ],
+              "interval": "10s",
+              "timeout": "5s",
+              "retries": 10
+            },
+            "mem_limit_mb": 128
+          },
+          "gotenberg": {
+            "image": "docker.io/gotenberg/gotenberg:8",
+            "container_name": "homelab-app-paperless-gotenberg",
+            "mem_limit_mb": 512
+          },
+          "tika": {
+            "image": "docker.io/apache/tika:latest",
+            "container_name": "homelab-app-paperless-tika",
+            "mem_limit_mb": 512
+          }
+        }
+      }
     },
     {
       "id": "jellyfin",
@@ -323,7 +442,45 @@
           "ref": "quay.io/minio/minio:latest",
           "role": "main"
         }
-      ]
+      ],
+      "install": {
+        "secrets": [
+          "MINIO_ROOT_PASSWORD"
+        ],
+        "services": {
+          "main": {
+            "image": "quay.io/minio/minio:latest",
+            "container_name": "homelab-app-minio",
+            "ports": [
+              {
+                "host": 9000,
+                "container": 9000
+              },
+              {
+                "host": 9001,
+                "container": 9001
+              }
+            ],
+            "volumes": [
+              {
+                "source": "data",
+                "target": "/data"
+              }
+            ],
+            "environment": {
+              "MINIO_ROOT_USER": "homelab",
+              "MINIO_ROOT_PASSWORD": "__MINIO_ROOT_PASSWORD__"
+            },
+            "command": [
+              "server",
+              "/data",
+              "--console-address",
+              ":9001"
+            ],
+            "mem_limit_mb": 512
+          }
+        }
+      }
     }
   ]
 }

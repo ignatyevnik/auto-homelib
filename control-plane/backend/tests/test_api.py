@@ -11,6 +11,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from app.config import Settings  # noqa: E402
+from app.installer import ApplicationManager  # noqa: E402
 from app.main import create_app  # noqa: E402
 
 
@@ -109,3 +110,15 @@ def test_heavy_apps_are_blocked_on_16gb(client: TestClient) -> None:
     apps = {item["id"]: item for item in client.get("/api/apps").json()["apps"]}
     assert apps["paperless-ngx"]["can_install"] is False
     assert "upgrade" in apps["paperless-ngx"]["install_blocked_reason"]
+
+
+def test_multi_service_compose_payload(settings: Settings, tmp_path: Path) -> None:
+    manager = ApplicationManager(settings)
+    manager.apps_root = tmp_path / "apps"
+    catalog = __import__("json").loads((ROOT.parent / "catalog" / "apps.json").read_text(encoding="utf-8"))
+    app = next(item for item in catalog["apps"] if item["id"] == "paperless-ngx")
+    payload = manager._compose_payload(app)
+    assert set(payload["services"]) == {"main", "database", "redis", "gotenberg", "tika"}
+    env = payload["services"]["main"]["environment"]
+    assert env["PAPERLESS_DBPASS"]
+    assert "__PAPERLESS_DB_PASSWORD__" not in env["PAPERLESS_DBPASS"]

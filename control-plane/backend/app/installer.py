@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import secrets
 import shutil
 import socket
 import sqlite3
@@ -117,17 +118,29 @@ class ApplicationManager:
                 return image["ref"]
         raise InstallError(f"app {app['id']} has no main image")
 
-    def _compose_payload(self, app: dict[str, Any]) -> dict[str, Any]:
-        install = app.get("install")
-        if not isinstance(install, dict):
-            raise InstallError(f"app {app['id']} is not installable yet")
+    def _substitute(self, value: Any, secrets_values: dict[str, str]) -> Any:
+        if isinstance(value, dict):
+            return {key: self._substitute(item, secrets_values) for key, item in value.items()}
+        if isinstance(value, list):
+            return [self._substitute(item, secrets_values) for item in value]
+        if isinstance(value, str):
+            for key, secret in secrets_values.items():
+                value = value.replace(f"__{key}__", secret)
+            return value
+        return value
 
-        app_id = app["id"]
-        app_dir = self.apps_root / app_id
-        app_dir.mkdir(parents=True, exist_ok=True)
-
+    def _service_spec(
+        self,
+        app: dict[str, Any],
+        app_dir: Path,
+        name: str,
+        spec: dict[str, Any],
+        secrets_values: dict[str, str],
+        *,
+        multi: bool,
+    ) -> dict[str, Any]:
         volumes: list[str] = []
-        for volume in install.get("volumes", []):
+        for volume in spec.get("volumes", []):
             source = str(volume["source"])
             if not source.startswith("/"):
                 source = str(app_dir / source)
@@ -137,21 +150,22 @@ class ApplicationManager:
             suffix = ":ro" if volume.get("read_only") else ""
             volumes.append(f"{source}:{volume['target']}{suffix}")
 
-        ports = [
-            f"{port['host']}:{port['container']}"
-            for port in install.get("ports", [])
-        ]
-
         service: dict[str, Any] = {
-            "image": self._main_image(app),
-            "container_name": f"homelab-app-{app_id}",
-            "restart": "unless-stopped",
-            "ports": ports,
+            "image": spec.get("image") or self._main_image(app),
+            "container_name": spec.get(
+                "container_name",
+                f"homelab-app-{app['id']}-{name}" if multi else f"homelab-app-{app['id']}",
+            ),
+            "restart": spec.get("restart", "unless-stopped"),
+            "ports": [
+                f"{port['host']}:{port['container']}"
+                for port in spec.get("ports", [])
+            ],
             "volumes": volumes,
-            "environment": install.get("environment", {}),
+            "environment": self._substitute(spec.get("environment", {}), secrets_values),
             "labels": {
                 "homelab.control-plane": "true",
-                "homelab.app-id": app_id,
+                "homelab.app-id": app["id"],
                 "homelab.app-name": app["name"],
             },
             "logging": {
@@ -159,17 +173,56 @@ class ApplicationManager:
                 "options": {"max-size": "10m", "max-file": "3"},
             },
         }
-        memory_mb = int(app.get("min_ram_mb", 256))
+        if spec.get("command"):
+            service["command"] = spec["command"]
+        if spec.get("healthcheck"):
+            service["healthcheck"] = spec["healthcheck"]
+        if spec.get("depends_on"):
+            service["depends_on"] = spec["depends_on"]
+        memory_mb = int(spec.get("mem_limit_mb", app.get("min_ram_mb", 256) if not multi else 256))
         service["mem_limit"] = f"{memory_mb}m"
-        service["cpus"] = float(install.get("cpus", 1.0))
-        if install.get("command"):
-            service["command"] = install["command"]
-        if install.get("healthcheck"):
-            service["healthcheck"] = install["healthcheck"]
+        service["cpus"] = float(spec.get("cpus", 1.0))
+        return service
+
+    def _compose_payload(self, app: dict[str, Any]) -> dict[str, Any]:
+        install = app.get("install")
+        if not isinstance(install, dict):
+            raise InstallError(f"app {app['id']} is not installable yet")
+
+        app_id = app["id"]
+        app_dir = self.apps_root / app_id
+        app_dir.mkdir(parents=True, exist_ok=True)
+        secret_values = {
+            key: secrets.token_urlsafe(24)
+            for key in install.get("secrets", [])
+        }
+
+        if "services" in install:
+            specs = install["services"]
+            if not isinstance(specs, dict) or not specs:
+                raise InstallError(f"app {app_id} has no services")
+            services = {
+                name: self._service_spec(app, app_dir, name, spec, secret_values, multi=True)
+                for name, spec in specs.items()
+            }
+        else:
+            specs = {
+                "main": {
+                    key: install.get(key)
+                    for key in (
+                        "volumes", "ports", "environment", "command",
+                        "healthcheck", "cpus",
+                    )
+                    if install.get(key) is not None
+                }
+            }
+            services = {
+                "main": self._service_spec(app, app_dir, "main", specs["main"], secret_values, multi=False)
+            }
 
         return {
             "name": f"homelab-app-{app_id}",
-            "services": {"main": service},
+            "services": services,
         }
 
     def install(self, connection: sqlite3.Connection, app: dict[str, Any]) -> dict[str, Any]:
@@ -190,7 +243,14 @@ class ApplicationManager:
             raise InstallError(
                 f"image is not loaded locally: {image}. Run control-plane/scripts/load-images.sh first"
             )
-        for port in app["install"].get("ports", []):
+        install_spec = app["install"]
+        requested_ports: list[dict[str, Any]] = []
+        if "services" in install_spec:
+            for service in install_spec["services"].values():
+                requested_ports.extend(service.get("ports", []))
+        else:
+            requested_ports.extend(install_spec.get("ports", []))
+        for port in requested_ports:
             if not self._port_free(int(port["host"])):
                 raise InstallError(f"host port {port['host']} is already in use")
 
@@ -198,6 +258,10 @@ class ApplicationManager:
         path = self.compose_path(app_id)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+        try:
+            os.chmod(path, 0o600)
+        except OSError:
+            pass
 
         log_event(connection, "install_started", f"installing {app['name']}", app_id=app_id)
         result = self._compose(app_id, ["up", "-d"])
