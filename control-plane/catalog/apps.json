@@ -65,7 +65,7 @@
       "disk_gb": 10,
       "requires_upgrade": true,
       "images": [
-        { "ref": "ghcr.io/paperless-ngx/paperless-ngx:2", "role": "main" },
+        { "ref": "ghcr.io/paperless-ngx/paperless-ngx:3.5.1", "role": "main" },
         { "ref": "docker.io/library/postgres:16-alpine", "role": "database" },
         { "ref": "docker.io/library/redis:7-alpine", "role": "redis" },
         { "ref": "docker.io/gotenberg/gotenberg:8", "role": "gotenberg" },
