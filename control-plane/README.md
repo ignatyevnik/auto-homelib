@@ -12,6 +12,8 @@
 - **frontend**: страница `/apps/` — setup/login, каталог, поиск, контейнеры, события;
 - **установка**: 10 приложений каталога, включая multi-service Paperless-ngx и MinIO;
 - **обновления**: проверка digest, ручное применение с backup/rollback;
+- **импорт**: существующие контейнеры можно пометить в панели как imported (read-only);
+- **логи**: просмотр последних 200 строк логов контейнера;
 - **deployment**: socket-proxy, systemd, nginx snippet, install/rollback;
 - **документация**: архитектура, API, безопасность.
 

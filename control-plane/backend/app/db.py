@@ -49,6 +49,15 @@ CREATE TABLE IF NOT EXISTS events (
     meta_json TEXT
 );
 
+CREATE TABLE IF NOT EXISTS imported_containers (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    image TEXT,
+    project TEXT,
+    service TEXT,
+    imported_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL

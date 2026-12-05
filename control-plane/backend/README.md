@@ -64,6 +64,9 @@ GET  /api/auth/me
 GET  /api/apps?q=&category=
 GET  /api/apps/{id}
 GET  /api/containers
+POST /api/containers/{id}/import
+DELETE /api/containers/{id}/import
+GET  /api/containers/{id}/logs
 GET  /api/events
 GET  /api/settings
 POST /api/apps/{id}/install
@@ -106,8 +109,9 @@ Docker API.
   multi-service Paperless-ngx/MinIO;
 - Paperless-ngx и MinIO требуют апгрейда RAM/SSD;
 - проверка обновлений и применение с откатом — для managed приложений;
-- импорт существующих контейнеров не реализован;
-- frontend не показывает детальные логи установки.
+- импорт существующих контейнеров в read-only реализован;
+- импортированные контейнеры не управляются панелью;
+- frontend показывает логи контейнеров (последние 200 строк).
 
 `CONTROL_PLANE_ALLOW_INSTALL=false` по умолчанию. После теста в read-only
 включите `true`, и установка станет доступна; существующие контейнеры всё

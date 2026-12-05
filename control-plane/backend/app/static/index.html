@@ -158,6 +158,45 @@ input:focus, select:focus { border-color: var(--accent-2); }
 .dot.exited, .dot.dead { background: var(--danger); }
 .event { padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 0.76rem; }
 .event small { color: var(--muted); }
+.table .btn { min-height: 26px; padding: 4px 7px; font-size: 0.58rem; }
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(0, 0, 0, 0.65);
+}
+.modal-card {
+  width: min(900px, 100%);
+  max-height: 82vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
+}
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+}
+.modal-body {
+  overflow: auto;
+  padding: 12px 14px;
+}
+.modal-body pre {
+  margin: 0;
+  color: #c8d6e8;
+  font: 0.72rem/1.5 Consolas, 'Courier New', monospace;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
 .empty { padding: 18px; color: var(--muted); text-align: center; border: 1px dashed var(--border); border-radius: var(--radius); }
 .toast {
   position: fixed;
@@ -254,6 +293,16 @@ input:focus, select:focus { border-color: var(--accent-2); }
 </section>
 
 <div id="toast" class="toast" hidden></div>
+
+<div id="logs-modal" class="modal" hidden>
+  <div class="modal-card">
+    <div class="modal-head">
+      <strong id="logs-title">Логи</strong>
+      <button id="logs-close" class="btn" type="button">Закрыть</button>
+    </div>
+    <div class="modal-body"><pre id="logs-body">Загрузка…</pre></div>
+  </div>
+</div>
 
 <script>
 (function () {
@@ -503,18 +552,73 @@ input:focus, select:focus { border-color: var(--accent-2); }
         target.innerHTML = '<div class="empty">Контейнеры не найдены</div>';
         return;
       }
-      const rows = data.containers.map((container) => `
+      const rows = data.containers.map((container) => {
+        const imported = container.imported
+          ? `<span class="state installed">импортирован</span>`
+          : '';
+        const importButton = container.imported
+          ? `<button class="btn" data-remove="${escapeHtml(container.id)}" type="button">Убрать</button>`
+          : `<button class="btn" data-import="${escapeHtml(container.id)}" type="button">Импорт</button>`;
+        return `
         <tr>
-          <td><span class="dot ${escapeHtml(container.state)}"></span>${escapeHtml(container.name)}</td>
+          <td><span class="dot ${escapeHtml(container.state)}"></span>${escapeHtml(container.name)} ${imported}</td>
           <td>${escapeHtml(container.image)}</td>
           <td>${escapeHtml(container.state)}</td>
           <td>${escapeHtml(container.project || '—')}</td>
-        </tr>`).join('');
-      target.innerHTML = `<table class="table"><thead><tr><th>Имя</th><th>Образ</th><th>Состояние</th><th>Проект</th></tr></thead><tbody>${rows}</tbody></table>`;
+          <td>
+            ${importButton}
+            <button class="btn" data-logs="${escapeHtml(container.id)}" data-name="${escapeHtml(container.name)}" type="button">Логи</button>
+          </td>
+        </tr>`;
+      }).join('');
+      target.innerHTML = `<table class="table"><thead><tr><th>Имя</th><th>Образ</th><th>Состояние</th><th>Проект</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
+      target.querySelectorAll('[data-import]').forEach((button) => {
+        button.addEventListener('click', () => importContainer(button.dataset.import));
+      });
+      target.querySelectorAll('[data-remove]').forEach((button) => {
+        button.addEventListener('click', () => removeImported(button.dataset.remove));
+      });
+      target.querySelectorAll('[data-logs]').forEach((button) => {
+        button.addEventListener('click', () => showLogs(button.dataset.logs, button.dataset.name));
+      });
     } catch (error) {
       target.innerHTML = `<div class="empty">${escapeHtml(error.message)}</div>`;
     }
   }
+
+  async function importContainer(containerId) {
+    try {
+      await api('/containers/' + encodeURIComponent(containerId) + '/import', { method: 'POST' });
+      toast('Контейнер импортирован в read-only');
+      await loadContainers();
+    } catch (error) {
+      toast(error.message, true);
+    }
+  }
+
+  async function removeImported(containerId) {
+    try {
+      await api('/containers/' + encodeURIComponent(containerId) + '/import', { method: 'DELETE' });
+      toast('Импорт убран');
+      await loadContainers();
+    } catch (error) {
+      toast(error.message, true);
+    }
+  }
+
+  async function showLogs(containerId, name) {
+    $('logs-title').textContent = 'Логи: ' + name;
+    $('logs-body').textContent = 'Загрузка…';
+    $('logs-modal').hidden = false;
+    try {
+      const data = await api('/containers/' + encodeURIComponent(containerId) + '/logs?tail=200');
+      $('logs-body').textContent = data.logs || '(пусто)';
+    } catch (error) {
+      $('logs-body').textContent = error.message;
+    }
+  }
+
+  $('logs-close').addEventListener('click', () => { $('logs-modal').hidden = true; });
 
   async function loadEvents() {
     const target = $('events-list');

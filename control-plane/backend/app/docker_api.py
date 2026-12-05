@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 import httpx
 
@@ -75,7 +75,37 @@ class DockerClient:
                     "labels": labels,
                     "project": labels.get("com.docker.compose.project"),
                     "service": labels.get("com.docker.compose.service"),
+                    "managed": labels.get("homelab.control-plane") == "true",
                 }
             )
         result.sort(key=lambda container: container["name"])
         return result
+
+    async def logs(self, container_id: str, tail: int = 200) -> str:
+        tail = max(10, min(tail, 1000))
+        path = (
+            f"/{self.settings.docker_api_version}/containers/"
+            f"{quote(container_id, safe='')}/logs"
+            f"?stdout=1&stderr=1&timestamps=1&tail={tail}"
+        )
+        try:
+            async with await self._client() as client:
+                response = await client.get(path)
+        except httpx.HTTPError as exc:
+            raise DockerUnavailable(str(exc)) from exc
+        if response.status_code >= 400:
+            raise DockerUnavailable(f"Docker logs: HTTP {response.status_code}")
+        content = response.content
+        if len(content) >= 8 and content[0] in (0, 1, 2):
+            # Docker multiplexed stream: 8-byte header + payload.
+            chunks: list[bytes] = []
+            position = 0
+            while position + 8 <= len(content):
+                size = int.from_bytes(content[position + 4:position + 8], "big")
+                start = position + 8
+                end = start + size
+                chunks.append(content[start:end])
+                position = end
+            if chunks:
+                content = b"".join(chunks)
+        return content.decode("utf-8", errors="replace")

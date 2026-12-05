@@ -266,6 +266,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/api/containers")
     async def containers(
         request: Request,
+        connection: sqlite3.Connection = Depends(get_connection),
         _: sqlite3.Row = Depends(current_session),
     ) -> dict[str, Any]:
         try:
@@ -275,7 +276,78 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail=f"Docker unavailable: {exc}",
             ) from exc
+        imported = {
+            row["id"]: row["imported_at"]
+            for row in connection.execute("SELECT id, imported_at FROM imported_containers")
+        }
+        for container in data:
+            container["imported"] = container["id"] in imported
+            container["imported_at"] = imported.get(container["id"])
         return {"containers": data, "read_only": settings.read_only}
+
+    @app.post("/api/containers/{container_id}/import")
+    async def import_container(
+        container_id: str,
+        request: Request,
+        connection: sqlite3.Connection = Depends(get_connection),
+        _: sqlite3.Row = Depends(require_csrf),
+    ) -> dict[str, Any]:
+        try:
+            data = await request.app.state.docker.containers()
+        except DockerUnavailable as exc:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=f"Docker unavailable: {exc}",
+            ) from exc
+        container = next(
+            (item for item in data if item["id"] == container_id or item["name"] == container_id),
+            None,
+        )
+        if not container:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="container not found")
+        connection.execute(
+            "INSERT INTO imported_containers (id, name, image, project, service, imported_at) "
+            "VALUES (?, ?, ?, ?, ?, ?) "
+            "ON CONFLICT(id) DO UPDATE SET name=excluded.name, image=excluded.image, "
+            "project=excluded.project, service=excluded.service, imported_at=excluded.imported_at",
+            (
+                container["id"],
+                container["name"],
+                container["image"],
+                container["project"],
+                container["service"],
+                utc_now(),
+            ),
+        )
+        connection.commit()
+        log_event(connection, "container_imported", f"imported {container['name']}", level="info")
+        return {"ok": True, "container": container}
+
+    @app.delete("/api/containers/{container_id}/import")
+    def remove_imported_container(
+        container_id: str,
+        connection: sqlite3.Connection = Depends(get_connection),
+        _: sqlite3.Row = Depends(require_csrf),
+    ) -> dict[str, Any]:
+        connection.execute("DELETE FROM imported_containers WHERE id = ?", (container_id,))
+        connection.commit()
+        return {"ok": True}
+
+    @app.get("/api/containers/{container_id}/logs")
+    async def container_logs(
+        container_id: str,
+        request: Request,
+        tail: int = 200,
+        _: sqlite3.Row = Depends(current_session),
+    ) -> dict[str, Any]:
+        try:
+            logs = await request.app.state.docker.logs(container_id, tail)
+        except DockerUnavailable as exc:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=f"Docker unavailable: {exc}",
+            ) from exc
+        return {"logs": logs, "tail": max(10, min(tail, 1000))}
 
     @app.get("/api/events")
     def events(
