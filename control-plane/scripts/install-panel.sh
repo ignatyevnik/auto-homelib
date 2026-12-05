@@ -83,14 +83,21 @@ if [[ "$DRY_RUN" -eq 0 ]]; then
     cp -a "$CONTROL_DIR/catalog/apps.json" "$INSTALL_DIR/catalog/apps.json"
 fi
 
-if [[ ! -x "$INSTALL_DIR/backend/.venv/bin/python" ]]; then
-    say "creating Python venv"
-    run python3 -m venv "$INSTALL_DIR/backend/.venv"
-    say "installing Python dependencies"
-    run "$INSTALL_DIR/backend/.venv/bin/pip" install --upgrade pip
-    run "$INSTALL_DIR/backend/.venv/bin/pip" install -r "$INSTALL_DIR/backend/requirements.txt"
+if [[ -x "$INSTALL_DIR/backend/.venv/bin/python" ]] && \
+   "$INSTALL_DIR/backend/.venv/bin/python" -c 'import fastapi, uvicorn, httpx' >/dev/null 2>&1; then
+    say "Python venv already has dependencies"
 else
-    say "Python venv already exists"
+    say "creating Python venv"
+    rm -rf "$INSTALL_DIR/backend/.venv"
+    if python3 -c 'import fastapi, uvicorn, httpx, pydantic' >/dev/null 2>&1; then
+        say "using system Python packages via --system-site-packages"
+        run python3 -m venv --system-site-packages "$INSTALL_DIR/backend/.venv"
+    else
+        run python3 -m venv "$INSTALL_DIR/backend/.venv"
+        say "installing Python dependencies"
+        run "$INSTALL_DIR/backend/.venv/bin/pip" install --upgrade pip
+        run "$INSTALL_DIR/backend/.venv/bin/pip" install -r "$INSTALL_DIR/backend/requirements.txt"
+    fi
 fi
 
 say "creating data directory"
