@@ -71,6 +71,7 @@ POST /api/apps/{id}/start
 POST /api/apps/{id}/stop
 POST /api/apps/{id}/restart
 POST /api/apps/{id}/update/check
+POST /api/apps/{id}/update/apply
 ```
 
 Все `/api/*`, кроме auth/health, требуют сессию. POST дополнительно требует
@@ -103,7 +104,7 @@ Docker API.
 
 - установка доступна только для 8 приложений с готовым `install`-блоком;
 - Paperless-ngx и MinIO пока не устанавливаются;
-- проверка обновлений есть, применение обновления с откатом — следующий этап;
+- проверка обновлений есть, применение с откатом — есть для managed single-container приложений;
 - импорт существующих контейнеров не реализован;
 - frontend не показывает детальные логи установки.
 

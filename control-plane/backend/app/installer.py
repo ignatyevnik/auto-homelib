@@ -6,6 +6,7 @@ import shutil
 import socket
 import sqlite3
 import subprocess
+import time
 from pathlib import Path
 from typing import Any
 
@@ -60,6 +61,34 @@ class ApplicationManager:
         try:
             return subprocess.run(
                 ["docker", "compose", "-p", f"homelab-app-{app_id}", "-f", str(path), *args],
+                capture_output=True,
+                text=True,
+                timeout=timeout,
+                env=self._env(),
+                check=False,
+            )
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise InstallError(f"docker compose failed: {exc}") from exc
+
+    def _compose_with_override(
+        self,
+        app_id: str,
+        override: Path,
+        args: list[str],
+        *,
+        timeout: int = 300,
+    ) -> subprocess.CompletedProcess[str]:
+        if not shutil.which("docker"):
+            raise InstallError("docker CLI is not installed")
+        try:
+            return subprocess.run(
+                [
+                    "docker", "compose",
+                    "-p", f"homelab-app-{app_id}",
+                    "-f", str(self.compose_path(app_id)),
+                    "-f", str(override),
+                    *args,
+                ],
                 capture_output=True,
                 text=True,
                 timeout=timeout,
@@ -263,3 +292,92 @@ class ApplicationManager:
             "remote_digest": remote_digest,
             "update_available": bool(remote_digest and remote_digest != local_digest),
         }
+
+    def _image_digest(self, image: str) -> str:
+        result = self._docker(["image", "inspect", "--format", "{{index .RepoDigests 0}}", image])
+        if result.returncode != 0:
+            raise InstallError((result.stderr or "cannot inspect image").strip())
+        ref = result.stdout.strip()
+        return ref.split("@", 1)[1] if "@" in ref else ref
+
+    def _backup_compose(self, app_id: str, old_digest: str) -> Path:
+        source = self.compose_path(app_id)
+        backup_dir = self.root / app_id / "backups" / utc_now().replace(":", "").replace("+", "_")
+        backup_dir.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, backup_dir / "compose.json")
+        payload = json.loads(source.read_text(encoding="utf-8"))
+        image = payload["services"]["main"].get("image", "")
+        if "@" in image:
+            image = image.split("@", 1)[0]
+        payload["services"]["main"]["image"] = f"{image}@{old_digest}"
+        (backup_dir / "compose.rollback.json").write_text(
+            json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+        return backup_dir
+
+    def _wait_healthy(self, app_id: str, timeout: int = 25) -> bool:
+        name = f"homelab-app-{app_id}"
+        for _ in range(timeout):
+            result = self._docker([
+                "inspect",
+                "--format",
+                "{{.State.Status}}|{{if .State.Health}}{{.State.Health.Status}}{{end}}",
+                name,
+            ])
+            if result.returncode == 0:
+                status_value = result.stdout.strip()
+                status_part, _, health = status_value.partition("|")
+                if status_part == "running" and health in {"", "healthy"}:
+                    return True
+                if status_part in {"exited", "dead"}:
+                    return False
+            time.sleep(1)
+        return False
+
+    def apply_update(self, connection: sqlite3.Connection, app: dict[str, Any]) -> dict[str, Any]:
+        if not self.settings.allow_install:
+            raise InstallError("updates are disabled (CONTROL_PLANE_ALLOW_INSTALL=false)")
+        check = self.check_update(app)
+        if not check["update_available"]:
+            return {**check, "updated": False}
+
+        app_id = app["id"]
+        image = check["image"]
+        old_digest = check["current_digest"]
+        backup_dir = self._backup_compose(app_id, old_digest)
+        log_event(connection, "update_started", f"updating {app_id}", app_id=app_id, meta=check)
+
+        pull = self._docker(["pull", image], timeout=600)
+        if pull.returncode != 0:
+            detail = (pull.stderr or pull.stdout or "pull failed")[-1200:]
+            log_event(connection, "update_failed", detail, app_id=app_id, level="error")
+            raise InstallError(detail)
+
+        result = self._compose(app_id, ["up", "-d", "--force-recreate"], timeout=600)
+        if result.returncode != 0 or not self._wait_healthy(app_id):
+            detail = (result.stderr or result.stdout or "healthcheck failed")[-1200:]
+            log_event(
+                connection,
+                "update_failed",
+                detail,
+                app_id=app_id,
+                level="error",
+                meta={"backup": str(backup_dir)},
+            )
+            rollback = self._compose_with_override(
+                app_id,
+                backup_dir / "compose.rollback.json",
+                ["up", "-d", "--force-recreate"],
+                timeout=600,
+            )
+            if rollback.returncode == 0:
+                log_event(connection, "update_rolled_back", f"rolled back {app_id}", app_id=app_id)
+            raise InstallError(f"update failed and was rolled back: {detail}")
+
+        connection.execute(
+            "UPDATE apps SET state = 'running', updated_at = ? WHERE id = ?",
+            (utc_now(), app_id),
+        )
+        connection.commit()
+        log_event(connection, "update_finished", f"updated {app_id}", app_id=app_id)
+        return {**check, "updated": True, "backup": str(backup_dir)}

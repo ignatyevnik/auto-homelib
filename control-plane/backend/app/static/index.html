@@ -481,11 +481,15 @@ input:focus, select:focus { border-color: var(--accent-2); }
   async function checkUpdate(appId) {
     try {
       const result = await api('/apps/' + encodeURIComponent(appId) + '/update/check', { method: 'POST' });
-      if (result.update_available) {
-        toast('Есть обновление: ' + result.remote_digest);
-      } else {
+      if (!result.update_available) {
         toast('Обновлений нет');
+        return;
       }
+      if (!window.confirm('Доступно обновление. Применить его с возможностью отката?')) return;
+      const applied = await api('/apps/' + encodeURIComponent(appId) + '/update/apply', { method: 'POST' });
+      toast(applied.updated ? 'Обновление применено' : 'Обновление не потребовалось');
+      await loadApps();
+      await loadContainers();
     } catch (error) {
       toast(error.message, true);
     }
