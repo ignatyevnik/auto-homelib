@@ -71,7 +71,7 @@ def utc_now() -> str:
 
 def connect(settings: Settings) -> sqlite3.Connection:
     settings.data_dir.mkdir(parents=True, exist_ok=True)
-    connection = sqlite3.connect(settings.db_path, timeout=10)
+    connection = sqlite3.connect(settings.db_path, timeout=10, check_same_thread=False)
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys=ON")
     return connection
