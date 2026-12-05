@@ -31,6 +31,7 @@ class Settings:
     session_ttl_seconds: int
     secure_cookies: bool
     read_only: bool
+    allow_install: bool
     ram_mb: int
     reserve_mb: int
     upgrade_pending: bool
@@ -55,6 +56,7 @@ def load_settings() -> Settings:
         session_ttl_seconds=_int("CONTROL_PLANE_SESSION_TTL", 86400),
         secure_cookies=_bool("CONTROL_PLANE_SECURE_COOKIES"),
         read_only=_bool("CONTROL_PLANE_READ_ONLY", True),
+        allow_install=_bool("CONTROL_PLANE_ALLOW_INSTALL", False),
         ram_mb=_int("CONTROL_PLANE_RAM_MB", 16384),
         reserve_mb=_int("CONTROL_PLANE_RESERVE_MB", 4096),
         upgrade_pending=_bool("CONTROL_PLANE_UPGRADE_PENDING", True),

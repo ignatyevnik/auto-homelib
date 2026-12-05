@@ -428,8 +428,13 @@ input:focus, select:focus { border-color: var(--accent-2); }
       card.className = 'card';
       const stateLabel = app.installed ? 'установлено' : (app.requires_upgrade ? 'нужен апгрейд' : 'не установлено');
       const stateClass = app.installed ? 'installed' : (app.requires_upgrade ? 'blocked' : '');
-      const disabled = app.installed || readOnly || !app.can_install;
-      const reason = app.install_blocked_reason || (readOnly ? 'read-only режим' : '');
+      const installDisabled = app.installed || !app.can_install;
+      const reason = app.install_blocked_reason || '';
+      const actionButtons = app.installed
+        ? `<button class="btn" data-action="start" type="button">Старт</button>
+           <button class="btn" data-action="stop" type="button">Стоп</button>
+           <button class="btn" data-action="restart" type="button">Рестарт</button>`
+        : `<button class="btn" data-action="install" type="button" ${installDisabled ? 'disabled' : ''}>${app.installed ? 'Установлено' : 'Установить'}</button>`;
       card.innerHTML = `
         <div class="card-head">
           <div class="card-title"><span class="card-icon">${escapeHtml(app.icon || '📦')}</span>${escapeHtml(app.name)}</div>
@@ -437,15 +442,15 @@ input:focus, select:focus { border-color: var(--accent-2); }
         </div>
         <div class="card-desc">${escapeHtml(app.description)}</div>
         <div class="meta">${app.min_ram_mb} МБ RAM · ${app.disk_gb} ГБ · ${escapeHtml(app.category)}</div>
-        <div class="card-actions">
-          <button class="btn" type="button" ${disabled ? 'disabled' : ''}>${app.installed ? 'Установлено' : 'Установить'}</button>
-        </div>
+        <div class="card-actions">${actionButtons}</div>
         ${reason ? `<div class="meta" style="margin-top:7px">${escapeHtml(reason)}</div>` : ''}
       `;
-      const button = card.querySelector('button');
-      if (button && !disabled) {
-        button.addEventListener('click', () => installApp(app.id));
-      }
+      card.querySelectorAll('button').forEach((button) => {
+        button.addEventListener('click', () => {
+          if (button.dataset.action === 'install') installApp(app.id);
+          else controlApp(app.id, button.dataset.action);
+        });
+      });
       grid.appendChild(card);
     }
   }
@@ -455,6 +460,17 @@ input:focus, select:focus { border-color: var(--accent-2); }
       await api('/apps/' + encodeURIComponent(appId) + '/install', { method: 'POST' });
       toast('Установка запущена');
       await loadApps();
+    } catch (error) {
+      toast(error.message, true);
+    }
+  }
+
+  async function controlApp(appId, action) {
+    try {
+      await api('/apps/' + encodeURIComponent(appId) + '/' + action, { method: 'POST' });
+      toast(action === 'stop' ? 'Остановлено' : 'Команда отправлена');
+      await loadApps();
+      await loadContainers();
     } catch (error) {
       toast(error.message, true);
     }

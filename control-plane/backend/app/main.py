@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sqlite3
+import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, AsyncIterator, Iterator
@@ -26,6 +27,7 @@ from .catalog import CatalogError, load_catalog, public_app, search_apps
 from .config import Settings, load_settings
 from .db import connect, init_db, log_event, utc_now
 from .docker_api import DockerClient, DockerUnavailable
+from .installer import ApplicationManager, InstallError
 
 
 class SetupRequest(BaseModel):
@@ -60,11 +62,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.settings = settings
         app.state.rate_limiter = LoginRateLimiter()
         app.state.docker = DockerClient(settings)
+        app.state.manager = ApplicationManager(settings)
         connection = connect(settings)
         try:
             log_event(connection, "panel_started", f"control panel started; read_only={settings.read_only}")
         finally:
             connection.close()
+
+        if settings.allow_install:
+            def autostart_worker() -> None:
+                worker_connection = connect(settings)
+                try:
+                    app.state.manager.autostart(worker_connection, app.state.catalog)
+                except Exception as exc:  # noqa: BLE001 - background startup must not crash the panel
+                    log_event(worker_connection, "autostart_error", str(exc), level="error")
+                finally:
+                    worker_connection.close()
+
+            threading.Thread(target=autostart_worker, name="autostart", daemon=True).start()
+
         yield
 
     app = FastAPI(
@@ -230,6 +246,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "apps": [public_app(app, settings, connection) for app in selected],
             "total": len(selected),
             "read_only": settings.read_only,
+            "allow_install": settings.allow_install,
             "upgrade_pending": settings.upgrade_pending,
         }
 
@@ -278,6 +295,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def read_settings(_: sqlite3.Row = Depends(current_session)) -> dict[str, Any]:
         return {
             "read_only": settings.read_only,
+            "allow_install": settings.allow_install,
             "ram_mb": settings.ram_mb,
             "reserve_mb": settings.reserve_mb,
             "app_budget_mb": settings.ram_mb - settings.reserve_mb,
@@ -288,17 +306,34 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/api/apps/{app_id}/install")
     def install_app(
         app_id: str,
-        session: sqlite3.Row = Depends(require_csrf),
+        request: Request,
+        connection: sqlite3.Connection = Depends(get_connection),
+        _: sqlite3.Row = Depends(require_csrf),
     ) -> dict[str, Any]:
-        if settings.read_only:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="panel is in read-only mode; installation is not enabled yet",
-            )
-        raise HTTPException(
-            status_code=status.HTTP_501_NOT_IMPLEMENTED,
-            detail=f"installation for {app_id} is not implemented in this scaffold",
-        )
+        app = next((item for item in request.app.state.catalog if item["id"] == app_id), None)
+        if not app:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="app not found")
+        try:
+            request.app.state.manager.install(connection, app)
+        except InstallError as exc:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+        return {"ok": True, "app": public_app(app, settings, connection)}
+
+    @app.post("/api/apps/{app_id}/{action}")
+    def control_app(
+        app_id: str,
+        action: str,
+        request: Request,
+        connection: sqlite3.Connection = Depends(get_connection),
+        _: sqlite3.Row = Depends(require_csrf),
+    ) -> dict[str, Any]:
+        if action not in {"start", "stop", "restart"}:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="unknown action")
+        try:
+            request.app.state.manager.control(connection, app_id, action)
+        except InstallError as exc:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+        return {"ok": True, "action": action}
 
     static_dir = Path(__file__).resolve().parent / "static"
     if static_dir.is_dir():

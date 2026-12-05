@@ -27,6 +27,7 @@ def settings(tmp_path: Path) -> Settings:
         session_ttl_seconds=3600,
         secure_cookies=False,
         read_only=True,
+        allow_install=False,
         ram_mb=16384,
         reserve_mb=4096,
         upgrade_pending=True,
@@ -99,7 +100,8 @@ def test_read_only_install_is_blocked(client: TestClient) -> None:
         "/api/apps/dozzle/install",
         headers={"X-CSRF-Token": csrf},
     )
-    assert response.status_code == 403
+    assert response.status_code == 400
+    assert "disabled" in response.json()["detail"]
 
 
 def test_heavy_apps_are_blocked_on_16gb(client: TestClient) -> None:

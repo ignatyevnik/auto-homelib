@@ -95,6 +95,7 @@ fi
 
 say "creating data directory"
 run install -d -m 700 -o "$PANEL_USER" -g "$PANEL_USER" "$DATA_DIR"
+run install -d -m 755 -o "$PANEL_USER" -g "$PANEL_USER" /mnt/hdd2/docker/apps
 
 if [[ ! -f "$ENV_FILE" ]]; then
     say "creating $ENV_FILE"

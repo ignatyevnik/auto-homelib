@@ -81,6 +81,8 @@ def public_app(
     enabled = bool(state["enabled"]) if state else False
     autostart = bool(state["autostart"]) if state else False
     reason = install_block_reason(app, settings, connection)
+    if not installed and not settings.allow_install and reason is None:
+        reason = "installation is disabled (CONTROL_PLANE_ALLOW_INSTALL=false)"
     return {
         **app,
         "installed": installed,

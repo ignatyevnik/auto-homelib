@@ -10,10 +10,15 @@
 - **образы**: каталог 10 приложений, 14 образов, OCI prefetch/load/verify;
 - **backend**: FastAPI + SQLite + авторизация + read-only Docker;
 - **frontend**: страница `/apps/` — setup/login, каталог, поиск, контейнеры, события;
+- **установка**: 8 single-container приложений, start/stop/restart, autostart;
 - **deployment**: socket-proxy, systemd, nginx snippet, install/rollback;
 - **документация**: архитектура, API, безопасность.
 
-Сама установка приложений и обновления ещё не реализованы — это следующий этап.
+Сама установка Paperless-ngx/MinIO, проверка обновлений и импорт existing — следующий этап.
+
+`CONTROL_PLANE_ALLOW_INSTALL=false` по умолчанию. Установка включается вручную
+после проверки read-only режима; существующие контейнеры при этом не
+управляются.
 
 ## Решения по панели
 

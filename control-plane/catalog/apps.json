@@ -13,8 +13,27 @@
       "disk_gb": 1,
       "requires_upgrade": false,
       "images": [
-        { "ref": "amir20/dozzle:v11.6.0", "role": "main" }
-      ]
+        {
+          "ref": "amir20/dozzle:v11.6.0",
+          "role": "main"
+        }
+      ],
+      "install": {
+        "ports": [
+          {
+            "host": 8088,
+            "container": 8080
+          }
+        ],
+        "volumes": [
+          {
+            "source": "/var/run/docker.sock",
+            "target": "/var/run/docker.sock",
+            "read_only": true
+          }
+        ],
+        "cpus": 0.5
+      }
     },
     {
       "id": "uptime-kuma",
@@ -26,8 +45,26 @@
       "disk_gb": 2,
       "requires_upgrade": false,
       "images": [
-        { "ref": "louislam/uptime-kuma:2.5.13", "role": "main" }
-      ]
+        {
+          "ref": "louislam/uptime-kuma:2.5.13",
+          "role": "main"
+        }
+      ],
+      "install": {
+        "ports": [
+          {
+            "host": 3001,
+            "container": 3001
+          }
+        ],
+        "volumes": [
+          {
+            "source": "data",
+            "target": "/app/data"
+          }
+        ],
+        "cpus": 0.5
+      }
     },
     {
       "id": "vaultwarden",
@@ -39,8 +76,30 @@
       "disk_gb": 2,
       "requires_upgrade": false,
       "images": [
-        { "ref": "vaultwarden/server:1.37.5", "role": "main" }
-      ]
+        {
+          "ref": "vaultwarden/server:1.37.5",
+          "role": "main"
+        }
+      ],
+      "install": {
+        "ports": [
+          {
+            "host": 8080,
+            "container": 80
+          }
+        ],
+        "volumes": [
+          {
+            "source": "data",
+            "target": "/data"
+          }
+        ],
+        "environment": {
+          "SIGNUPS_ALLOWED": "true",
+          "TZ": "Europe/Moscow"
+        },
+        "cpus": 0.5
+      }
     },
     {
       "id": "gitea",
@@ -52,8 +111,35 @@
       "disk_gb": 5,
       "requires_upgrade": false,
       "images": [
-        { "ref": "gitea/gitea:28.4.0", "role": "main" }
-      ]
+        {
+          "ref": "gitea/gitea:28.4.0",
+          "role": "main"
+        }
+      ],
+      "install": {
+        "ports": [
+          {
+            "host": 3000,
+            "container": 3000
+          },
+          {
+            "host": 2222,
+            "container": 22
+          }
+        ],
+        "volumes": [
+          {
+            "source": "data",
+            "target": "/data"
+          }
+        ],
+        "environment": {
+          "USER_UID": "1000",
+          "USER_GID": "1000",
+          "TZ": "Europe/Moscow"
+        },
+        "cpus": 1.0
+      }
     },
     {
       "id": "paperless-ngx",
@@ -65,11 +151,26 @@
       "disk_gb": 10,
       "requires_upgrade": true,
       "images": [
-        { "ref": "ghcr.io/paperless-ngx/paperless-ngx:3.5.1", "role": "main" },
-        { "ref": "docker.io/library/postgres:16-alpine", "role": "database" },
-        { "ref": "docker.io/library/redis:7-alpine", "role": "redis" },
-        { "ref": "docker.io/gotenberg/gotenberg:8", "role": "gotenberg" },
-        { "ref": "docker.io/apache/tika:latest", "role": "tika" }
+        {
+          "ref": "ghcr.io/paperless-ngx/paperless-ngx:3.5.1",
+          "role": "main"
+        },
+        {
+          "ref": "docker.io/library/postgres:16-alpine",
+          "role": "database"
+        },
+        {
+          "ref": "docker.io/library/redis:7-alpine",
+          "role": "redis"
+        },
+        {
+          "ref": "docker.io/gotenberg/gotenberg:8",
+          "role": "gotenberg"
+        },
+        {
+          "ref": "docker.io/apache/tika:latest",
+          "role": "tika"
+        }
       ]
     },
     {
@@ -82,8 +183,34 @@
       "disk_gb": 5,
       "requires_upgrade": true,
       "images": [
-        { "ref": "jellyfin/jellyfin:12.4", "role": "main" }
-      ]
+        {
+          "ref": "jellyfin/jellyfin:12.4",
+          "role": "main"
+        }
+      ],
+      "install": {
+        "ports": [
+          {
+            "host": 8096,
+            "container": 8096
+          }
+        ],
+        "volumes": [
+          {
+            "source": "config",
+            "target": "/config"
+          },
+          {
+            "source": "cache",
+            "target": "/cache"
+          }
+        ],
+        "environment": {
+          "TZ": "Europe/Moscow",
+          "JELLYFIN_PublishedServerUrl": "http://192.168.1.94:8096"
+        },
+        "cpus": 1.0
+      }
     },
     {
       "id": "linkding",
@@ -95,8 +222,29 @@
       "disk_gb": 1,
       "requires_upgrade": false,
       "images": [
-        { "ref": "sissbruecker/linkding:1.47.0", "role": "main" }
-      ]
+        {
+          "ref": "sissbruecker/linkding:1.47.0",
+          "role": "main"
+        }
+      ],
+      "install": {
+        "ports": [
+          {
+            "host": 9090,
+            "container": 9090
+          }
+        ],
+        "volumes": [
+          {
+            "source": "data",
+            "target": "/etc/linkding/data"
+          }
+        ],
+        "environment": {
+          "TZ": "Europe/Moscow"
+        },
+        "cpus": 0.5
+      }
     },
     {
       "id": "freshrss",
@@ -108,8 +256,33 @@
       "disk_gb": 2,
       "requires_upgrade": false,
       "images": [
-        { "ref": "freshrss/freshrss:1.31.0", "role": "main" }
-      ]
+        {
+          "ref": "freshrss/freshrss:1.31.0",
+          "role": "main"
+        }
+      ],
+      "install": {
+        "ports": [
+          {
+            "host": 8081,
+            "container": 80
+          }
+        ],
+        "volumes": [
+          {
+            "source": "config",
+            "target": "/config"
+          },
+          {
+            "source": "data",
+            "target": "/data"
+          }
+        ],
+        "environment": {
+          "TZ": "Europe/Moscow"
+        },
+        "cpus": 0.5
+      }
     },
     {
       "id": "it-tools",
@@ -121,8 +294,20 @@
       "disk_gb": 1,
       "requires_upgrade": false,
       "images": [
-        { "ref": "corentinth/it-tools:2024.10.22-7ca5933", "role": "main" }
-      ]
+        {
+          "ref": "corentinth/it-tools:2024.10.22-7ca5933",
+          "role": "main"
+        }
+      ],
+      "install": {
+        "ports": [
+          {
+            "host": 8086,
+            "container": 80
+          }
+        ],
+        "cpus": 0.25
+      }
     },
     {
       "id": "minio",
@@ -134,7 +319,10 @@
       "disk_gb": 10,
       "requires_upgrade": true,
       "images": [
-        { "ref": "quay.io/minio/minio:latest", "role": "main" }
+        {
+          "ref": "quay.io/minio/minio:latest",
+          "role": "main"
+        }
       ]
     }
   ]
