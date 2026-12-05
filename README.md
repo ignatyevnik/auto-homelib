@@ -1,11 +1,11 @@
-# 📚 Offline Library Hub v3
+# 🏠 HomeLab Control Plane v4
 
-**Автономная домашняя библиотека, оффлайн-карты, музыка, заметки, файлы и мониторинг сервера.**
-Работает в локальной сети без интернета. Разворачивается через Docker Compose на Ubuntu Server.
+**Автономная домашняя платформа: библиотека, оффлайн-карты, фото, музыка, заметки, файлы, мониторинг и Control Plane для управления контейнерами.**
+Работает в локальной сети без облака. Core-стек разворачивается через Docker Compose; Control Plane ставится отдельно и не меняет существующие сервисы.
 
-[Лицензия: MIT](LICENSE) · [Карты](MAPS.md) · [Фотографии](PHOTOS.md) · [Чек-лист развёртывания](NEXT_STEPS.md)
+[Лицензия: MIT](LICENSE) · [Control Plane](control-plane/README.md) · [Карты](MAPS.md) · [Фотографии](PHOTOS.md) · [Портфолио](control-plane/docs/PORTFOLIO.md)
 
-> **English:** A self-hosted, offline-first home library with books, Wikipedia, maps, music, notes, file manager and system monitoring. Docker Compose based; designed for a LAN-only home server.
+> **English:** A self-hosted, offline-first home lab with books, Wikipedia, maps, music, photos, notes, file manager, monitoring and a custom Control Plane for Docker applications. Docker Compose based; designed for a LAN-only home server.
 
 ---
 
@@ -21,6 +21,7 @@
 - [Обслуживание](#обслуживание)
 - [Карты](#карты)
 - [Мониторинг](#мониторинг)
+- [Control Plane](#control-plane)
 - [Фотографии (опционально)](#фотографии-опционально)
 - [3D-принтер](#3d-принтер)
 - [Темы дашборда](#темы-дашборда)
@@ -42,9 +43,12 @@
 | Заметки | Trilium с иерархией и резервными копиями |
 | Файлы | FileBrowser: HDD1 и HDD2 |
 | Задачи и данные | CyberChef, Glances |
-| Мониторинг | Дашборд: CPU/GPU/RAM/LOAD, диски, статусы сервисов |
-| 3D-печать | Карточка-ссылка на Fluidd (`192.168.1.88/fluidd/`) |
+| Мониторинг | Дашборд: CPU/GPU/RAM/LOAD, частота CPU, диски, статусы сервисов |
+| Control Plane | Каталог приложений, установка, start/stop, обновления, импорт и логи контейнеров |
+| Каталог приложений | 10 приложений, OCI-предзагрузка образов на HDD2 |
+| 3D-печать | Живой статус Moonraker: прогресс, температуры, пауза/отмена; ссылка на Fluidd |
 | Фотографии | Опциональный Immich (отдельный compose-файл) |
+| DevAcademy | Локальная академия на :8091 |
 
 Проект не требует облака, аккаунтов и внешних API. Всё работает по локальной сети.
 
@@ -83,6 +87,22 @@ make hardware-api     # CPU/GPU/диски для дашборда
 make boot-enable      # автозапуск при загрузке
 ```
 
+### Control Plane (опционально)
+
+```bash
+# Проверка окружения
+sudo bash control-plane/scripts/preflight.sh
+
+# Установка панели: socket-proxy + systemd + nginx /apps/
+sudo bash control-plane/scripts/install-panel.sh --dry-run
+sudo bash control-plane/scripts/install-panel.sh
+
+# Первый вход: токен и пароль
+sudo cat /var/lib/homelab-control-plane/setup-token
+```
+
+Панель: **`http://IP:24/apps/`**. Подробности — в [control-plane/README.md](control-plane/README.md).
+
 > Перед `make boot-enable` убедитесь, что `/mnt/hdd1` и `/mnt/hdd2` монтируются через `/etc/fstab`. Иначе юнит специально не запустит контейнеры, чтобы Docker не создал пустые каталоги на системном диске.
 
 ---
@@ -92,8 +112,8 @@ make boot-enable      # автозапуск при загрузке
 | Компонент | Минимум | Рекомендуется |
 |---|---|---|
 | CPU | 2 ядра, x86_64 | 4+ ядра |
-| RAM | 8 ГБ | 16 ГБ + swap |
-| Системный диск | 120 ГБ | 240 ГБ SSD |
+| RAM | 8 ГБ | 16 ГБ; 32 ГБ для каталога приложений и Immich+ML |
+| Системный диск | 120 ГБ | 240 ГБ SSD; 1 ТБ для Docker/БД при активном Control Plane |
 | HDD1 | 100 ГБ | 250+ ГБ: книги, ZIM, музыка |
 | HDD2 | 100 ГБ | 250+ ГБ: карты, БД, Trilium, FileBrowser, фото |
 | GPU | не требуется | для мониторинга `nvidia-smi` |
@@ -122,7 +142,10 @@ id -g
 | **Navidrome** | `http://IP:8090/` | Музыка | `admin / homelib2024` |
 | **Trilium** | `http://IP:24/notes/` | Заметки | `admin / homelib2024` |
 | **Glances** | `http://IP:61208/` | Системный мониторинг | — |
-| **3D Printer** | `http://192.168.1.88/fluidd/` | Fluidd / Klipper | — |
+| **Control Plane** | `http://IP:24/apps/` | Каталог, установка и управление приложениями | пароль панели |
+| **Control Plane (direct)** | `http://IP:8095/` | Прямой доступ к панели | пароль панели |
+| **DevAcademy** | `http://IP:8091/` | Локальная академия | аккаунт приложения |
+| **3D Printer** | `http://192.168.1.88/fluidd/` | Fluidd / Klipper + live-статус | — |
 | **Photos** *(опционально)* | `http://IP:2283/` | Immich | регистрация |
 
 **Общего пароля nginx больше нет.** FileBrowser требует свой вход; у Calibre-Web, Navidrome и Trilium остаются их собственные аккаунты — это внутренняя авторизация приложений, а не общий пароль портала.
@@ -141,13 +164,17 @@ HDD1 (/mnt/hdd1/docker)
 HDD2 (/mnt/hdd2/docker)
 ├── maps/         # конфиги и дополнительные файлы карт
 ├── pmtiles/      # .mbtiles / .pmtiles
+├── offline-images/ # OCI-образы для Control Plane (prefetch)
+├── apps/         # данные приложений Control Plane
 ├── trilium/      # заметки
 ├── filebrowser/  # база файлового менеджера
 ├── photos/       # оригиналы Immich (если включён)
 └── immich/       # Postgres Immich (если включён)
 
 SSD
-└── ~/auto-homelib/   # репозиторий, конфиги, стили, дашборд
+├── ~/auto-homelib/                  # репозиторий, конфиги, стили, дашборд
+├── /opt/homelab-control-plane/      # backend панели
+└── /var/lib/homelab-control-plane/  # SQLite, setup-token, update-бэкапы
 ```
 
 Карты устроены так: **большие архивы лежат на HDD2**, а маленькие `config.json` и `style.json` — в репозитории и монтируются в `/config` контейнера TileServer. Это позволяет версионировать настройки и не трогать данные на дисках.
@@ -390,7 +417,7 @@ python3 scripts/pmtiles-info.py /mnt/hdd2/docker/pmtiles/russia.pmtiles
 
 Стиль показывает POI цветными точками с подписями, номера домов (с zoom 16), номера дорог, подписи водоёмов и вершин.
 
-Полноэкранная карта в отдельном окне: `http://IP:24/map.html`. Из дашборда — кнопка **ОТКРЫТЬ** в заголовке карты. В fullscreen-версии есть зум, масштаб, полноэкранный режим и сохранение позиции в URL (`?lat=...&lng=...&z=...`).
+Полноэкранная карта в отдельном окне: `http://IP:24/map.html`. Из дашборда — кнопка **ОТКРЫТЬ** в заголовке карты. В fullscreen-версии есть зум до 24, масштаб, полноэкранный режим, поиск адресов и сохранение позиции в URL (`?lat=...&lng=...&z=...`). Для поиска используется локальный OSM-индекс, который собирается из `russia.osm.pbf`.
 
 Проверить вручную:
 
@@ -440,6 +467,102 @@ curl -s http://localhost:24/api/glances/gpu
 
 ---
 
+## Control Plane
+
+**Control Plane** — отдельная панель управления Docker-приложениями. Она не входит в основной `docker-compose.yml` и не меняет core-стек при установке.
+
+### Возможности
+
+- каталог 10 приложений с поиском;
+- установка приложений из курируемого каталога;
+- отдельный compose-проект на каждое приложение;
+- start / stop / restart только для приложений, установленных панелью;
+- автозагрузка включённых приложений;
+- проверка обновлений по digest;
+- ручное обновление с backup и откатом;
+- импорт существующих контейнеров в read-only;
+- просмотр логов через SSE;
+- appdata-квоты и минимальный свободный диск;
+- read-only режим для core-контейнеров;
+- пароль на панель, без 2FA.
+
+### Архитектура
+
+```text
+nginx :24
+  /apps/              -> Control Plane :8095
+  /api/control-plane/ -> Control Plane :8095
+
+Control Plane (FastAPI + SQLite, systemd)
+  Docker CLI -> socket-proxy :2375
+  /var/lib/homelab-control-plane
+  /mnt/hdd2/docker/apps/<id>
+
+socket-proxy
+  allowlist Docker API, без прямого docker.sock
+```
+
+### Безопасность
+
+- панель не получает `/var/run/docker.sock` напрямую;
+- socket-proxy разрешает только containers/images/networks/volumes/events;
+- core-контейнеры (`nginx`, `glances`, `tileserver`) защищены;
+- импортированные контейнеры не управляются;
+- установка по умолчанию выключена: `CONTROL_PLANE_ALLOW_INSTALL=false`;
+- пароль задаётся вручную при первом входе;
+- 8095 не открывается в UFW, доступ через `/apps/`.
+
+### Установка
+
+```bash
+cd ~/auto-homelib
+git pull
+
+sudo bash control-plane/scripts/preflight.sh
+sudo bash control-plane/scripts/install-panel.sh --dry-run
+sudo bash control-plane/scripts/install-panel.sh
+```
+
+Первый вход:
+
+```bash
+sudo cat /var/lib/homelab-control-plane/setup-token
+```
+
+Открыть: **`http://IP:24/apps/`**.
+
+### Предзагрузка образов
+
+Образы можно скачать на HDD2, не загружая их в Docker и не запуская контейнеры:
+
+```bash
+sudo apt install -y skopeo
+sudo bash control-plane/scripts/prefetch-images.sh
+sudo bash control-plane/scripts/verify-images.sh
+```
+
+Позже, после апгрейда RAM/SSD:
+
+```bash
+sudo bash control-plane/scripts/load-images.sh
+```
+
+### Документация
+
+- [control-plane/README.md](control-plane/README.md) — обзор и установка;
+- [control-plane/docs/ARCHITECTURE.md](control-plane/docs/ARCHITECTURE.md) — API, БД, безопасность;
+- [control-plane/docs/PREFETCH.md](control-plane/docs/PREFETCH.md) — образы;
+- [control-plane/docs/PORTFOLIO.md](control-plane/docs/PORTFOLIO.md) — описание для портфолио.
+
+### Ограничения
+
+- установка приложений включается вручную;
+- реальная проверка на сервере ещё не выполнена;
+- SSE-логи и обновления требуют работающего Docker;
+- Paperless-ngx и MinIO требуют апгрейда RAM/SSD.
+
+---
+
 ## Фотографии (опционально)
 
 Immich не входит в основной стек и не запускается вместе с ним.
@@ -466,13 +589,23 @@ make photos-up
 
 ## 3D-принтер
 
-На дашборде есть карточка **3D Printer**, ведущая на:
+На дашборде есть карточка **3D Printer** с живым статусом через Moonraker:
+
+- состояние: печать / пауза / ожидание / готово / ошибка / offline;
+- прогресс и примерное оставшееся время;
+- имя файла;
+- температуры стола и хотэнда;
+- вентилятор и Z;
+- кнопки **Пауза / Продолжить** и **Отмена** (с подтверждением);
+- ссылка на Fluidd.
+
+Проксирование Moonraker:
 
 ```text
-http://192.168.1.88/fluidd/
+/api/printer/ -> http://192.168.1.88:7125/
 ```
 
-Это просто ссылка. Сервер не проксирует Fluidd и не проверяет статус принтера: он включается самостоятельно. Если принтер выключен, страница не откроется — это нормально.
+Живой статус работает, когда принтер включён и Moonraker доступен. Если принтер offline, карточка показывает `OFFLINE`, кнопки блокируются.
 
 ---
 
@@ -497,6 +630,9 @@ http://192.168.1.88/fluidd/
 - У Calibre-Web, Navidrome и Trilium есть свои аккаунты приложений.
 - Не публикуйте порт `24` напрямую в интернет без TLS и отдельного reverse-proxy.
 - Пароли в `.env` и `.env.immich` не коммитьте.
+- Control Plane требует отдельный пароль и работает через socket-proxy.
+- Установка приложений по умолчанию выключена (`CONTROL_PLANE_ALLOW_INSTALL=false`).
+- Импортированные контейнеры доступны только в read-only.
 - Смените дефолтные пароли после первого запуска.
 
 Очистка секретов из Git (если репозиторий был с runtime-данными):
@@ -540,6 +676,9 @@ sudo journalctl -u homelib.service -n 50
 | Нет места | `docker system prune -af`; старые логи; размер ZIM/карт |
 | Permission denied на HDD | `make fix-perms`; UID/GID 1000 |
 | 502 от nginx | Контейнер-источник не запущен или не в сети |
+| `/apps/` не открывается | `systemctl status homelab-control-plane`; `curl :8095/healthz` |
+| Control Plane не видит Docker | `docker ps`; socket-proxy на `:2375`; `DOCKER_HOST` в env |
+| Не устанавливается приложение | `CONTROL_PLANE_ALLOW_INSTALL`; образ загружен; порт свободен |
 
 ---
 
@@ -552,13 +691,21 @@ auto-homelib/
 ├── .env.example                # локальные переменные
 ├── LICENSE                     # MIT
 ├── README.md
-├── MAPS.md                     # карты: диагностика и рецепты
+├── MAPS.md                     # карты
 ├── PHOTOS.md                   # Immich
-├── NEXT_STEPS.md               # чек-лист развёртывания
+├── NEXT_STEPS.md               # чек-лист
 ├── Makefile
+├── control-plane/              # FastAPI-панель, каталог, deploy
+│   ├── backend/
+│   ├── catalog/
+│   ├── deploy/
+│   ├── docs/
+│   └── scripts/
 ├── nginx/
 │   ├── nginx.conf
 │   ├── dashboard.html
+│   ├── map.html                # полноэкранная карта
+│   ├── conf.d/                 # генерируемые snippets
 │   └── libs/                   # MapLibre локально
 ├── tileserver/
 │   ├── config.json
@@ -590,6 +737,8 @@ auto-homelib/
 
 ## Changelog
 
+- **v4.0** — Control Plane: каталог приложений, установка, автозагрузка, обновления с откатом, импорт и SSE-логи
+- **v3.10** — карта: POI, номера домов, полноэкранный режим, deep zoom; live-статус 3D-принтера; Immich-статус; частота CPU
 - **v3.9** — README переписан, добавлена лицензия MIT
 - **v3.8** — блок «Хранилище» в центральной колонке дашборда
 - **v3.7** — карточка 3D-принтера (Fluidd)
@@ -604,4 +753,4 @@ auto-homelib/
 
 **Автор:** [@ignatyevnik](https://github.com/ignatyevnik)<br>
 **Обновлено:** декабрь 2026<br>
-**Версия:** v3.9
+**Версия:** v4.0
