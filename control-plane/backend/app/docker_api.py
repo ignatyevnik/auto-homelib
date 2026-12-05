@@ -52,12 +52,15 @@ class DockerClient:
         except ValueError as exc:
             raise DockerUnavailable("Docker API returned invalid JSON") from exc
 
+    def _api_prefix(self) -> str:
+        version = self.settings.docker_api_version.strip()
+        return f"/{version}" if version else ""
+
     async def version(self) -> dict[str, Any]:
         return await self._get("/version")
 
     async def containers(self) -> list[dict[str, Any]]:
-        version = self.settings.docker_api_version
-        payload = await self._get(f"/{version}/containers/json?all=1")
+        payload = await self._get(f"{self._api_prefix()}/containers/json?all=1")
         if not isinstance(payload, list):
             raise DockerUnavailable("Docker API containers response is not a list")
         result: list[dict[str, Any]] = []
@@ -84,7 +87,7 @@ class DockerClient:
     async def logs(self, container_id: str, tail: int = 200) -> str:
         tail = max(10, min(tail, 1000))
         path = (
-            f"/{self.settings.docker_api_version}/containers/"
+            f"{self._api_prefix()}/containers/"
             f"{quote(container_id, safe='')}/logs"
             f"?stdout=1&stderr=1&timestamps=1&tail={tail}"
         )

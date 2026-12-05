@@ -69,5 +69,5 @@ def load_settings() -> Settings:
         min_free_disk_gb=max(1, _int("CONTROL_PLANE_MIN_FREE_DISK_GB", 5)),
         upgrade_pending=_bool("CONTROL_PLANE_UPGRADE_PENDING", True),
         docker_host=os.environ.get("DOCKER_HOST", "tcp://127.0.0.1:2375"),
-        docker_api_version=os.environ.get("CONTROL_PLANE_DOCKER_API", "v1.41"),
+        docker_api_version=os.environ.get("CONTROL_PLANE_DOCKER_API", ""),
     )
