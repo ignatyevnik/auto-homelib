@@ -62,7 +62,7 @@ sudo bash control-plane/scripts/verify-images.sh
 После установки:
 
 ```text
-http://192.168.1.94:24/apps/
+http://192.168.1.38:24/apps/
 ```
 
 Токен первого входа:

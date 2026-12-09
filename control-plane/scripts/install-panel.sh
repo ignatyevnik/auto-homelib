@@ -171,7 +171,7 @@ fi
 
 echo
 say "installed"
-echo "Panel:       http://192.168.1.94:24/apps/"
+echo "Panel:       http://192.168.1.38:24/apps/"
 echo "Direct:      http://127.0.0.1:8095/"
 echo "Setup token: $DATA_DIR/setup-token"
 echo "Logs:        journalctl -u $SERVICE_NAME"

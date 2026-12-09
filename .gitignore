@@ -67,3 +67,6 @@ Thumbs.db
 .vscode/
 .idea/
 *.swp
+
+# Локальный контекст агента (LM Studio / Qwen / DSH) — не коммитить
+.agents/
