@@ -39,4 +39,4 @@ docker compose -f "$REPO_ROOT/docker-compose.yml" exec -T nginx nginx -t
 docker compose -f "$REPO_ROOT/docker-compose.yml" up -d --force-recreate nginx
 
 echo "[converter] installed"
-echo "Open: http://192.168.1.94:24/convert/"
+echo "Open: http://192.168.1.38:24/convert/"
