@@ -16,7 +16,6 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, AsyncIterator
 
-import img2pdf
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile, status
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -134,8 +133,7 @@ def convert(job: sqlite3.Row) -> tuple[str, str]:
 
     if kind == 'image' and target == 'pdf':
         output = job_dir / 'converted.pdf'
-        with output.open('wb') as handle:
-            handle.write(img2pdf.convert(str(source)))
+        run(['convert', str(source), '-auto-orient', '-strip', str(output)])
         return output.name, 'application/pdf'
 
     if kind == 'image':

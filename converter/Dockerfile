@@ -21,10 +21,18 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     && rm -rf /var/lib/apt/lists/*
 
-WORKDIR /app
-COPY backend/requirements.txt /app/requirements.txt
-RUN pip install --no-cache-dir -r /app/requirements.txt
+# Offline-friendly trusted packages from Debian (PyPI is not always reachable).
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3-fastapi \
+    python3-uvicorn \
+    python3-multipart \
+    && rm -rf /var/lib/apt/lists/*
 
+# ImageMagick blocks PDF by default; allow PDF write for image -> PDF.
+RUN sed -i 's/rights="none" pattern="PDF"/rights="read|write" pattern="PDF"/' \
+    /etc/ImageMagick-7/policy.xml 2>/dev/null || true
+
+WORKDIR /app
 COPY backend/app.py /app/app.py
 COPY static /app/static
 
@@ -38,4 +46,4 @@ EXPOSE 8096
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
     CMD curl -fsS http://127.0.0.1:8096/api/health || exit 1
 
-CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8096"]
+CMD ["/usr/bin/python3", "-m", "uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8096"]

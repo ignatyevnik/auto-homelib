@@ -13,8 +13,7 @@
 
 Движки:
 
-- ImageMagick — изображения;
-- img2pdf — изображения → PDF;
+- ImageMagick — изображения и изображения → PDF;
 - LibreOffice headless — документы → PDF;
 - Pandoc — Markdown/HTML → DOCX;
 - Poppler — PDF → PNG;

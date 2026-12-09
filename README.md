@@ -580,7 +580,6 @@ sudo bash control-plane/scripts/load-images.sh
 Движки:
 
 - ImageMagick;
-- img2pdf;
 - LibreOffice headless;
 - Pandoc;
 - Poppler.

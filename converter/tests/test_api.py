@@ -7,6 +7,7 @@ import tempfile
 import time
 from pathlib import Path
 
+import pytest
 from PIL import Image
 
 DATA_DIR = tempfile.mkdtemp(prefix='converter-test-')
@@ -44,6 +45,7 @@ def test_auth_and_formats() -> None:
         assert response.status_code in {401, 403}
 
 
+@pytest.mark.skipif(os.name == 'nt', reason='ImageMagick is not installed locally on Windows')
 def test_image_to_pdf_job() -> None:
     image = Image.new('RGB', (32, 32), 'white')
     buffer = io.BytesIO()
