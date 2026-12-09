@@ -25,7 +25,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN apt-get update && apt-get install -y --no-install-recommends \
     python3-fastapi \
     python3-uvicorn \
-    python3-multipart \
+    python3-python-multipart \
     && rm -rf /var/lib/apt/lists/*
 
 # ImageMagick blocks PDF by default; allow PDF write for image -> PDF.
