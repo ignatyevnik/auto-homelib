@@ -3,6 +3,7 @@
 .credentials
 .env
 .env.immich
+.env.penpot
 *.key
 *.pem
 nginx/htpasswd.txt

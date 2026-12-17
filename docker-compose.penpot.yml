@@ -1,0 +1,174 @@
+# ============================================================================
+# OPTIONAL: Penpot — open-source design tool (Figma alternative)
+# ОПЦИОНАЛЬНО: Penpot — открытый дизайн-инструмент (аналог Figma)
+#
+# Не входит в основной стек и не запускается сам по себе.
+# Not part of the main stack; it does not start on its own.
+#
+# Запуск:
+#   cp .env.penpot.example .env.penpot
+#   nano .env.penpot
+#   make penpot-up
+#
+# Доступ: http://IP:24/design/ (через nginx основного стека).
+# Остановка:
+#   make penpot-down
+#
+# Контейнеры общаются по собственной сети penpot, а frontend дополнительно
+# подключён к сети основного стека homelib-net, чтобы nginx видел
+# penpot-frontend по Docker DNS. Имя сети задаётся в .env.penpot.
+# ============================================================================
+
+name: homelab-penpot
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+# Общие флаги для frontend/backend/exporter.
+# - disable-secure-session-cookies: вход по LAN через HTTP (без TLS).
+# - disable-email-verification + enable-log-invitation-tokens: работа без SMTP.
+# - enable-air-gapped-conf + disable-google-fonts-provider: никаких внешних
+#   запросов за шаблонами/библиотеками и шрифтами Google.
+x-flags: &penpot-flags
+  PENPOT_FLAGS: >-
+    disable-email-verification
+    disable-secure-session-cookies
+    disable-google-fonts-provider
+    enable-air-gapped-conf
+    enable-prepl-server
+    enable-log-emails
+    enable-log-invitation-tokens
+
+x-public-uri: &penpot-public-uri
+  PENPOT_PUBLIC_URI: ${PENPOT_PUBLIC_URI}
+
+x-body-size: &penpot-http-body-size
+  PENPOT_HTTP_SERVER_MAX_BODY_SIZE: "367001600"
+  PENPOT_HTTP_SERVER_MAX_MULTIPART_BODY_SIZE: "367001600"
+
+x-secret-key: &penpot-secret-key
+  PENPOT_SECRET_KEY: ${PENPOT_SECRET_KEY}
+
+x-database: &penpot-database
+  PENPOT_DATABASE_URI: postgresql://penpot-postgres/penpot
+  PENPOT_DATABASE_USERNAME: penpot
+  PENPOT_DATABASE_PASSWORD: ${PENPOT_DATABASE_PASSWORD}
+
+networks:
+  penpot:
+  homelib-net:
+    external: true
+    name: ${HOMELIB_NETWORK:-auto-homelib_homelib-net}
+
+services:
+  penpot-frontend:
+    image: "penpotapp/frontend:${PENPOT_VERSION:-2.18}"
+    container_name: homelib-penpot-frontend
+    restart: unless-stopped
+    volumes:
+      - /mnt/hdd2/docker/penpot/assets:/opt/data/assets
+    depends_on:
+      - penpot-backend
+      - penpot-admin-console
+      - penpot-exporter
+    networks:
+      - penpot
+      - homelib-net
+    environment:
+      <<: [*penpot-flags, *penpot-http-body-size, *penpot-public-uri]
+      # Не менять: внутренний адрес admin-console в сети penpot.
+      PENPOT_ADMIN_CONSOLE_URI: http://penpot-admin-console:3000
+    logging: *default-logging
+
+  penpot-backend:
+    image: "penpotapp/backend:${PENPOT_VERSION:-2.18}"
+    container_name: homelib-penpot-backend
+    restart: unless-stopped
+    volumes:
+      - /mnt/hdd2/docker/penpot/assets:/opt/data/assets
+    depends_on:
+      penpot-postgres:
+        condition: service_healthy
+      penpot-valkey:
+        condition: service_healthy
+    networks:
+      - penpot
+    environment:
+      <<: [*penpot-flags, *penpot-public-uri, *penpot-http-body-size, *penpot-secret-key, *penpot-database]
+      PENPOT_ADMIN_CONSOLE_URI: http://penpot-admin-console:3000
+      PENPOT_REDIS_URI: redis://penpot-valkey/0
+      # Файлы пользователей (ассеты) — на HDD2, без S3/облака.
+      PENPOT_OBJECTS_STORAGE_BACKEND: fs
+      PENPOT_OBJECTS_STORAGE_FS_DIRECTORY: /opt/data/assets
+      PENPOT_TELEMETRY_ENABLED: "false"
+    logging: *default-logging
+
+  penpot-admin-console:
+    image: "penpotapp/admin-console:${PENPOT_VERSION:-2.18}"
+    container_name: homelib-penpot-admin
+    restart: unless-stopped
+    depends_on:
+      penpot-postgres:
+        condition: service_healthy
+    networks:
+      - penpot
+    environment:
+      <<: [*penpot-public-uri, *penpot-secret-key, *penpot-database]
+      PENPOT_INTERNAL_URI: http://penpot-frontend:8080
+    logging: *default-logging
+
+  penpot-exporter:
+    image: "penpotapp/exporter:${PENPOT_VERSION:-2.18}"
+    container_name: homelib-penpot-exporter
+    restart: unless-stopped
+    depends_on:
+      penpot-valkey:
+        condition: service_healthy
+    networks:
+      - penpot
+    environment:
+      <<: [*penpot-flags, *penpot-secret-key, *penpot-public-uri]
+      PENPOT_INTERNAL_URI: http://penpot-frontend:8080
+      PENPOT_REDIS_URI: redis://penpot-valkey/0
+    logging: *default-logging
+
+  penpot-postgres:
+    image: postgres:15
+    container_name: homelib-penpot-postgres
+    restart: unless-stopped
+    stop_signal: SIGINT
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U penpot"]
+      interval: 2s
+      timeout: 10s
+      retries: 5
+      start_period: 2s
+    volumes:
+      - /mnt/hdd2/docker/penpot/postgres:/var/lib/postgresql/data
+    networks:
+      - penpot
+    environment:
+      POSTGRES_INITDB_ARGS: --data-checksums
+      POSTGRES_DB: penpot
+      POSTGRES_USER: penpot
+      POSTGRES_PASSWORD: ${PENPOT_DATABASE_PASSWORD}
+    logging: *default-logging
+
+  penpot-valkey:
+    image: valkey/valkey:8.1
+    container_name: homelib-penpot-valkey
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "valkey-cli ping | grep PONG"]
+      interval: 1s
+      timeout: 3s
+      retries: 5
+      start_period: 3s
+    networks:
+      - penpot
+    environment:
+      VALKEY_EXTRA_FLAGS: "--maxmemory 128mb --maxmemory-policy volatile-lfu"
+    logging: *default-logging

@@ -11,9 +11,11 @@ SERVER_IP    ?= 192.168.1.94
 WEB_PORT     ?= 24
 SERVICE      ?=
 PHOTOS_COMPOSE = $(COMPOSE) --env-file .env.immich -f docker-compose.photos.yml
+PENPOT_COMPOSE = $(COMPOSE) --env-file .env.penpot -f docker-compose.penpot.yml
 
 .PHONY: help install start stop restart logs status fix-perms test-network \
-        maps-doctor maps-status pmtiles-info hardware-api boot-enable photos-up photos-down photos-logs clean
+        maps-doctor maps-status pmtiles-info hardware-api boot-enable photos-up photos-down photos-logs \
+        penpot-up penpot-down penpot-logs penpot-status clean
 
 help:
 	@echo "HomeLab — команды управления"
@@ -34,6 +36,10 @@ help:
 	@echo "  make photos-up     запустить Immich (нужен .env.immich)"
 	@echo "  make photos-down   остановить Immich"
 	@echo "  make photos-logs   логи Immich"
+	@echo "  make penpot-up     запустить Penpot (нужен .env.penpot)"
+	@echo "  make penpot-down   остановить Penpot"
+	@echo "  make penpot-logs   логи Penpot"
+	@echo "  make penpot-status статус Penpot"
 	@echo "  make clean         очистить неиспользуемые образы Docker"
 	@echo ""
 	@echo "Примеры:"
@@ -136,6 +142,22 @@ photos-down:
 
 photos-logs:
 	@$(PHOTOS_COMPOSE) logs -f --tail=100
+
+penpot-up:
+	@test -f .env.penpot || (echo "Нет .env.penpot. Сначала: cp .env.penpot.example .env.penpot && nano .env.penpot"; exit 1)
+	@mkdir -p /mnt/hdd2/docker/penpot/postgres /mnt/hdd2/docker/penpot/assets
+	@$(PENPOT_COMPOSE) up -d
+	@docker exec homelib-nginx nginx -s reload 2>/dev/null || true
+	@echo "Penpot запущен: http://IP:24/design/ (адрес — PENPOT_PUBLIC_URI в .env.penpot)"
+
+penpot-down:
+	@$(PENPOT_COMPOSE) down
+
+penpot-logs:
+	@$(PENPOT_COMPOSE) logs -f --tail=100
+
+penpot-status:
+	@$(PENPOT_COMPOSE) ps
 
 clean:
 	@echo "== Очистка Docker =="

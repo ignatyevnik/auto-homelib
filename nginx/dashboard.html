@@ -1138,6 +1138,7 @@ h1 {
                     <div class="status-row"><span class="status-dot" id="status-navidrome"></span><span>Navidrome (:8090)</span></div>
                     <div class="status-row"><span class="status-dot" id="status-immich"></span><span>Immich (:2283)</span></div>
                     <div class="status-row"><span class="status-dot" id="status-devacademy"></span><span>DevAcademy (:8091)</span></div>
+                    <div class="status-row"><span class="status-dot" id="status-penpot"></span><span>Penpot (:24/design)</span></div>
                 </div>
                 <div style="margin-top: 20px;">
                     <a href="/monitor/" class="monitor-link">→ <span data-i18n="fullMonitor">РИТУАЛ МОНИТОРИНГА</span></a>
@@ -1261,6 +1262,19 @@ h1 {
                 <div class="formats">
                     <span class="format-tag">FastAPI</span>
                     <span class="format-tag">Docker</span>
+                </div>
+            </a>
+
+            <!-- Penpot (опционально) -->
+            <a href="/design/" class="service-card">
+                <div class="service-icon">🎨</div>
+                <div class="service-name">Penpot</div>
+                <div class="service-port">:24/design</div>
+                <div class="service-note">дизайн • аналог Figma</div>
+                <div class="formats">
+                    <span class="format-tag">UI/UX</span>
+                    <span class="format-tag">прототипы</span>
+                    <span class="format-tag">SVG</span>
                 </div>
             </a>
 
@@ -1447,7 +1461,8 @@ h1 {
             { id: 'trilium', url: '/notes/' },
             { id: 'devacademy', url: directUrl(8091) },
             { id: 'navidrome', url: directUrl(8090) },
-            { id: 'immich', url: directUrl(2283) }
+            { id: 'immich', url: directUrl(2283) },
+            { id: 'penpot', url: '/design/' }
         ];
 
         // Заполняем адрес сервера и прямые ссылки на сервисы.

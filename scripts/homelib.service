@@ -17,6 +17,8 @@ ExecStart=/usr/bin/docker compose up -d --remove-orphans
 ExecStartPost=-/usr/bin/docker start homelib-kiwix
 # Опциональный Immich: стартует только если настроен .env.immich.
 ExecStartPost=-/usr/bin/docker compose --env-file .env.immich -f docker-compose.photos.yml up -d
+# Опциональный Penpot: стартует только если настроен .env.penpot.
+ExecStartPost=-/usr/bin/docker compose --env-file .env.penpot -f docker-compose.penpot.yml up -d
 ExecStop=-/usr/bin/docker compose down
 TimeoutStartSec=0
 

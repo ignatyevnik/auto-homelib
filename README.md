@@ -3,7 +3,7 @@
 **Автономная домашняя платформа: библиотека, оффлайн-карты, фото, музыка, заметки, файлы, мониторинг и Control Plane для управления контейнерами.**
 Работает в локальной сети без облака. Core-стек разворачивается через Docker Compose; Control Plane ставится отдельно и не меняет существующие сервисы.
 
-[Лицензия: MIT](LICENSE) · [Control Plane](control-plane/README.md) · [Карты](MAPS.md) · [Фотографии](PHOTOS.md) · [Портфолио](control-plane/docs/PORTFOLIO.md)
+[Лицензия: MIT](LICENSE) · [Control Plane](control-plane/README.md) · [Карты](MAPS.md) · [Фотографии](PHOTOS.md) · [Penpot](#дизайн-penpot-опционально) · [Портфолио](control-plane/docs/PORTFOLIO.md)
 
 > **English:** A self-hosted, offline-first home lab with books, Wikipedia, maps, music, photos, notes, file manager, monitoring and a custom Control Plane for Docker applications. Docker Compose based; designed for a LAN-only home server.
 
@@ -24,6 +24,7 @@
 - [Control Plane](#control-plane)
 - [Converter](#converter)
 - [Фотографии (опционально)](#фотографии-опционально)
+- [Дизайн (Penpot, опционально)](#дизайн-penpot-опционально)
 - [3D-принтер](#3d-принтер)
 - [Темы дашборда](#темы-дашборда)
 - [Безопасность](#безопасность)
@@ -50,6 +51,7 @@
 | Каталог приложений | 10 приложений, OCI-предзагрузка образов на HDD2 |
 | 3D-печать | Живой статус Moonraker: прогресс, температуры, пауза/отмена; ссылка на Fluidd |
 | Фотографии | Опциональный Immich (отдельный compose-файл) |
+| Дизайн | Опциональный Penpot — аналог Figma (отдельный compose-файл) |
 | DevAcademy | Локальная академия на :8091 |
 
 Проект не требует облака, аккаунтов и внешних API. Всё работает по локальной сети.
@@ -69,7 +71,7 @@ nano .env
 
 # 3. Каталоги на дисках (если ещё не созданы)
 sudo mkdir -p /mnt/hdd1/docker/{books,kiwix,music,downloads}
-sudo mkdir -p /mnt/hdd2/docker/{trilium,filebrowser,maps,pmtiles,photos}
+sudo mkdir -p /mnt/hdd2/docker/{trilium,filebrowser,maps,pmtiles,photos,penpot}
 sudo chown -R 1000:1000 /mnt/hdd1/docker /mnt/hdd2/docker
 
 # 4. Запуск
@@ -150,6 +152,7 @@ id -g
 | **Converter** | `http://IP:24/convert/` | Документы и изображения | пароль конвертера |
 | **3D Printer** | `http://192.168.1.88/fluidd/` | Fluidd / Klipper + live-статус | — |
 | **Photos** *(опционально)* | `http://IP:2283/` | Immich | регистрация |
+| **Penpot** *(опционально)* | `http://IP:24/design/` | Дизайн и прототипы (аналог Figma) | регистрация |
 
 **Общего пароля nginx больше нет.** FileBrowser требует свой вход; у Calibre-Web, Navidrome и Trilium остаются их собственные аккаунты — это внутренняя авторизация приложений, а не общий пароль портала.
 
@@ -172,7 +175,8 @@ HDD2 (/mnt/hdd2/docker)
 ├── trilium/      # заметки
 ├── filebrowser/  # база файлового менеджера
 ├── photos/       # оригиналы Immich (если включён)
-└── immich/       # Postgres Immich (если включён)
+├── immich/       # Postgres Immich (если включён)
+└── penpot/       # Postgres и ассеты Penpot (если включён)
 
 SSD
 ├── ~/auto-homelib/                  # репозиторий, конфиги, стили, дашборд
@@ -234,7 +238,7 @@ mountpoint /mnt/hdd1 && mountpoint /mnt/hdd2
 
 ```bash
 sudo mkdir -p /mnt/hdd1/docker/{books,kiwix,music,downloads}
-sudo mkdir -p /mnt/hdd2/docker/{trilium,filebrowser,maps,pmtiles,photos}
+sudo mkdir -p /mnt/hdd2/docker/{trilium,filebrowser,maps,pmtiles,photos,penpot}
 sudo chown -R 1000:1000 /mnt/hdd1/docker /mnt/hdd2/docker
 ```
 
@@ -308,6 +312,7 @@ systemctl status homelib.service
 
 - стартует `homelib-kiwix`, если контейнер существует;
 - запускает Immich, если рядом есть `.env.immich`.
+- запускает Penpot, если рядом есть `.env.penpot`.
 
 Проверка:
 
@@ -352,6 +357,10 @@ make hardware-api    # обновить CPU/GPU/диски API
 make boot-enable     # автозапуск
 make photos-up       # запустить Immich
 make photos-down     # остановить Immich
+make penpot-up       # запустить Penpot
+make penpot-down     # остановить Penpot
+make penpot-logs     # логи Penpot
+make penpot-status   # статус Penpot
 make fix-perms       # права на HDD
 make clean           # очистка неиспользуемых образов
 ```
@@ -643,6 +652,38 @@ make photos-up
 
 ---
 
+## Дизайн (Penpot, опционально)
+
+Penpot — открытый аналог Figma. Отдельный compose-файл, основной стек не трогает.
+
+```bash
+cp .env.penpot.example .env.penpot
+nano .env.penpot    # PENPOT_PUBLIC_URI, PENPOT_SECRET_KEY, пароль БД
+
+sudo mkdir -p /mnt/hdd2/docker/penpot/postgres /mnt/hdd2/docker/penpot/assets
+sudo chown -R 1000:1000 /mnt/hdd2/docker/penpot
+
+make penpot-up
+```
+
+- доступ: `http://IP:24/design/` (через nginx основного стека, подпуть `/design/`);
+- данные: `/mnt/hdd2/docker/penpot` (`postgres/`, `assets/`);
+- вход: собственный аккаунт Penpot. Первый пользователь регистрируется сам; после создания аккаунтов добавьте в `PENPOT_FLAGS` флаг `disable-registration`, чтобы закрыть регистрацию;
+- SMTP не нужен (`disable-email-verification`, письма и токены приглашений пишутся в логи), офлайн-режим включён (`enable-air-gapped-conf`): без шаблонов/библиотек GitHub и Google Fonts;
+- стек: 6 контейнеров (`frontend`, `backend`, `exporter`, `admin-console`, PostgreSQL, Valkey), ориентировочно 1,5–3 ГБ RAM;
+- `penpot-frontend` подключён к сети основного стека (`HOMELIB_NETWORK`, по умолчанию `auto-homelib_homelib-net`). Если каталог на сервере назван иначе, укажите фактическое имя сети в `.env.penpot`.
+
+Первый старт занимает пару минут (миграции БД). Логи: `make penpot-logs`.
+
+Бэкап:
+
+```bash
+docker exec homelib-penpot-postgres pg_dump -U penpot penpot > ~/penpot-$(date +%Y%m%d).sql
+sudo tar -czf ~/penpot-assets-$(date +%Y%m%d).tar.gz -C /mnt/hdd2/docker/penpot assets
+```
+
+---
+
 ## 3D-принтер
 
 На дашборде есть карточка **3D Printer** с живым статусом через Moonraker:
@@ -685,7 +726,7 @@ make photos-up
 - **FileBrowser** требует собственный вход (`admin / homelib2024` по умолчанию).
 - У Calibre-Web, Navidrome и Trilium есть свои аккаунты приложений.
 - Не публикуйте порт `24` напрямую в интернет без TLS и отдельного reverse-proxy.
-- Пароли в `.env` и `.env.immich` не коммитьте.
+- Пароли в `.env`, `.env.immich` и `.env.penpot` не коммитьте.
 - Control Plane требует отдельный пароль и работает через socket-proxy.
 - Установка приложений по умолчанию выключена (`CONTROL_PLANE_ALLOW_INSTALL=false`).
 - Импортированные контейнеры доступны только в read-only.
@@ -732,6 +773,7 @@ sudo journalctl -u homelib.service -n 50
 | Нет места | `docker system prune -af`; старые логи; размер ZIM/карт |
 | Permission denied на HDD | `make fix-perms`; UID/GID 1000 |
 | 502 от nginx | Контейнер-источник не запущен или не в сети |
+| `/design/` не открывается | `make penpot-status`; `docker logs homelib-penpot-frontend --tail 50`; имя сети в `.env.penpot` |
 | `/apps/` не открывается | `systemctl status homelab-control-plane`; `curl :8095/healthz` |
 | Control Plane не видит Docker | `docker ps`; socket-proxy на `:2375`; `DOCKER_HOST` в env |
 | Не устанавливается приложение | `CONTROL_PLANE_ALLOW_INSTALL`; образ загружен; порт свободен |
@@ -744,7 +786,9 @@ sudo journalctl -u homelib.service -n 50
 auto-homelib/
 ├── docker-compose.yml          # основной стек
 ├── docker-compose.photos.yml   # опциональный Immich
+├── docker-compose.penpot.yml   # опциональный Penpot
 ├── .env.example                # локальные переменные
+├── .env.penpot.example         # Penpot (опционально)
 ├── LICENSE                     # MIT
 ├── README.md
 ├── MAPS.md                     # карты
@@ -762,7 +806,7 @@ auto-homelib/
 │   ├── nginx.conf
 │   ├── dashboard.html
 │   ├── map.html                # полноэкранная карта
-│   ├── conf.d/                 # генерируемые snippets
+│   ├── conf.d/                 # Penpot + генерируемые snippets
 │   └── libs/                   # MapLibre локально
 ├── tileserver/
 │   ├── config.json
@@ -794,6 +838,7 @@ auto-homelib/
 
 ## Changelog
 
+- **v4.2** — опциональный Penpot: дизайн-инструмент (аналог Figma) в `/design/`, карточка и статус на дашборде
 - **v4.1** — Converter MVP: документы и изображения, очередь, TTL, отдельный пароль
 - **v4.0** — Control Plane: каталог приложений, установка, автозагрузка, обновления с откатом, импорт и SSE-логи
 - **v3.10** — карта: POI, номера домов, полноэкранный режим, deep zoom; live-статус 3D-принтера; Immich-статус; частота CPU
@@ -811,4 +856,4 @@ auto-homelib/
 
 **Автор:** [@ignatyevnik](https://github.com/ignatyevnik)<br>
 **Обновлено:** декабрь 2026<br>
-**Версия:** v4.1
+**Версия:** v4.2
