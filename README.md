@@ -3,7 +3,7 @@
 **Автономная домашняя платформа: библиотека, оффлайн-карты, фото, музыка, заметки, файлы, мониторинг и Control Plane для управления контейнерами.**
 Работает в локальной сети без облака. Core-стек разворачивается через Docker Compose; Control Plane ставится отдельно и не меняет существующие сервисы.
 
-[Лицензия: MIT](LICENSE) · [Control Plane](control-plane/README.md) · [Карты](MAPS.md) · [Фотографии](PHOTOS.md) · [Penpot](#дизайн-penpot-опционально) · [Портфолио](control-plane/docs/PORTFOLIO.md)
+[Лицензия: MIT](LICENSE) · [Control Plane](control-plane/README.md) · [Карты](MAPS.md) · [Фотографии](PHOTOS.md) · [Penpot](#дизайн-penpot-опционально) · [ASKA](ASKA.md) · [Портфолио](control-plane/docs/PORTFOLIO.md)
 
 > **English:** A self-hosted, offline-first home lab with books, Wikipedia, maps, music, photos, notes, file manager, monitoring and a custom Control Plane for Docker applications. Docker Compose based; designed for a LAN-only home server.
 
@@ -52,6 +52,7 @@
 | 3D-печать | Живой статус Moonraker: прогресс, температуры, пауза/отмена; ссылка на Fluidd |
 | Фотографии | Опциональный Immich (отдельный compose-файл) |
 | Дизайн | Опциональный Penpot — аналог Figma (отдельный compose-файл) |
+| Игровой сервер | Опциональный ASKA dedicated server (Alpine + Wine, отдельный compose) |
 | DevAcademy | Локальная академия на :8091 |
 
 Проект не требует облака, аккаунтов и внешних API. Всё работает по локальной сети.
@@ -361,6 +362,13 @@ make penpot-up       # запустить Penpot
 make penpot-down     # остановить Penpot
 make penpot-logs     # логи Penpot
 make penpot-status   # статус Penpot
+make aska-up         # запустить ASKA dedicated server
+make aska-down       # остановить ASKA
+make aska-logs       # логи ASKA
+make game-mode       # поставить watcher игрового режима
+make game-status     # состояние игрового режима
+make game-on         # принудительно освободить ресурсы
+make game-off        # вернуть контейнеры
 make fix-perms       # права на HDD
 make clean           # очистка неиспользуемых образов
 ```
@@ -683,6 +691,36 @@ sudo tar -czf ~/penpot-assets-$(date +%Y%m%d).tar.gz -C /mnt/hdd2/docker/penpot 
 ```
 
 ---
+
+## Игровые серверы (ASKA)
+
+Опциональный выделенный сервер ASKA в Docker (Alpine + Wine, образ `jimbit0/aska-dedicated-server`,
+потому что сервер игры существует только под Windows). Отдельный compose-файл, на основной стек не влияет.
+
+```bash
+cp .env.aska.example .env.aska   # вставить Steam GSLT для App ID 1898300
+make aska-up
+```
+
+Данные: `/mnt/hdd2/docker/aska` (`server/`, `saves/`, `bepinex/`), порты 27015/27016 UDP.
+Подробности, моды BepInEx и бэкапы — [ASKA.md](ASKA.md).
+
+### Игровой режим
+
+Пока игровой сервер поднят, остальные контейнеры гасятся автоматически — остаются
+только дашборд (`homelib-nginx`) и socket-proxy панели. Когда сервер остановлен,
+всё возвращается. Ставится один раз:
+
+```bash
+make game-mode     # systemd-watcher, автозапуск
+make game-status   # режим и список остановленного
+```
+
+Пока игровой сервер запущен, на дашборде появляется карточка с его именем,
+адресом и числом игроков (Steam A2S через hardware-api); когда сервер остановлен —
+карточка исчезает.
+
+Подробности и тонкости — [GAME-MODE.md](GAME-MODE.md).
 
 ## 3D-принтер
 

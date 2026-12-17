@@ -36,6 +36,9 @@ pip install -r requirements.txt
 export CONTROL_PLANE_DATA_DIR=/tmp/control-plane
 export CONTROL_PLANE_SETUP_TOKEN=dev-token
 export DOCKER_HOST=tcp://127.0.0.1:23750
+# Кнопки start/stop/restart во вкладке «Контейнеры»:
+export CONTROL_PLANE_ALLOW_CONTAINER_ACTIONS=true
+export CONTROL_PLANE_PROTECTED_CONTAINERS=homelab-socket-proxy,homelib-nginx
 
 uvicorn app.main:app --host 127.0.0.1 --port 8095 --reload
 ```
@@ -64,6 +67,9 @@ GET  /api/auth/me
 GET  /api/apps?q=&category=
 GET  /api/apps/{id}
 GET  /api/containers
+POST /api/containers/{id}/start
+POST /api/containers/{id}/stop
+POST /api/containers/{id}/restart
 POST /api/containers/{id}/import
 DELETE /api/containers/{id}/import
 GET  /api/containers/{id}/logs

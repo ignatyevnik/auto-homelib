@@ -103,8 +103,9 @@ class ApplicationManager:
         result = self._docker(["image", "inspect", ref])
         return result.returncode == 0
 
-    def _port_free(self, port: int) -> bool:
-        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+    def _port_free(self, port: int, protocol: str = "tcp") -> bool:
+        kind = socket.SOCK_DGRAM if protocol == "udp" else socket.SOCK_STREAM
+        with socket.socket(socket.AF_INET, kind) as sock:
             sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             try:
                 sock.bind(("127.0.0.1", port))
@@ -147,6 +148,12 @@ class ApplicationManager:
             source_path = Path(source)
             if not source_path.exists():
                 source_path.mkdir(parents=True, exist_ok=True)
+                try:
+                    # Контейнер может писать в том под произвольным UID
+                    # (USER_UID/USER_GID в образе или entrypoint).
+                    source_path.chmod(0o777)
+                except OSError:
+                    pass
             suffix = ":ro" if volume.get("read_only") else ""
             volumes.append(f"{source}:{volume['target']}{suffix}")
 
@@ -159,6 +166,7 @@ class ApplicationManager:
             "restart": spec.get("restart", "unless-stopped"),
             "ports": [
                 f"{port['host']}:{port['container']}"
+                + (f"/{port['protocol']}" if port.get("protocol") else "")
                 for port in spec.get("ports", [])
             ],
             "volumes": volumes,
@@ -167,6 +175,10 @@ class ApplicationManager:
                 "homelab.control-plane": "true",
                 "homelab.app-id": app["id"],
                 "homelab.app-name": app["name"],
+                **{
+                    str(key): str(value)
+                    for key, value in (spec.get("labels") or {}).items()
+                },
             },
             "logging": {
                 "driver": "json-file",
@@ -179,6 +191,17 @@ class ApplicationManager:
             service["healthcheck"] = spec["healthcheck"]
         if spec.get("depends_on"):
             service["depends_on"] = spec["depends_on"]
+        if spec.get("stop_grace_period"):
+            service["stop_grace_period"] = spec["stop_grace_period"]
+        if spec.get("devices"):
+            service["devices"] = spec["devices"]
+        if spec.get("cap_add"):
+            service["cap_add"] = spec["cap_add"]
+        if spec.get("env_file"):
+            env_files = spec["env_file"]
+            if isinstance(env_files, str):
+                env_files = [env_files]
+            service["env_file"] = [str(path) for path in env_files]
         memory_mb = int(spec.get("mem_limit_mb", app.get("min_ram_mb", 256) if not multi else 256))
         service["mem_limit"] = f"{memory_mb}m"
         service["cpus"] = float(spec.get("cpus", 1.0))
@@ -192,6 +215,14 @@ class ApplicationManager:
         app_id = app["id"]
         app_dir = self.apps_root / app_id
         app_dir.mkdir(parents=True, exist_ok=True)
+        # Панель работает с UMask=0077, поэтому новые каталоги получаются 0700.
+        # Контейнеры, которые ходят в /data не от root (gitea, paperless и т.п.),
+        # не могут даже пройти внутрь — даём обход каталогов.
+        for directory in (self.apps_root, app_dir):
+            try:
+                directory.chmod(0o755)
+            except OSError:
+                pass
         secret_values = {
             key: secrets.token_urlsafe(24)
             for key in install.get("secrets", [])
@@ -211,7 +242,9 @@ class ApplicationManager:
                     key: install.get(key)
                     for key in (
                         "volumes", "ports", "environment", "command",
-                        "healthcheck", "cpus",
+                        "healthcheck", "cpus", "labels", "devices",
+                        "container_name", "restart", "stop_grace_period",
+                        "mem_limit_mb", "cap_add", "env_file",
                     )
                     if install.get(key) is not None
                 }
@@ -251,7 +284,7 @@ class ApplicationManager:
         else:
             requested_ports.extend(install_spec.get("ports", []))
         for port in requested_ports:
-            if not self._port_free(int(port["host"])):
+            if not self._port_free(int(port["host"]), str(port.get("protocol", "tcp"))):
                 raise InstallError(f"host port {port['host']} is already in use")
 
         self.apps_root.mkdir(parents=True, exist_ok=True)

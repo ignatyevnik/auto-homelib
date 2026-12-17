@@ -1,0 +1,49 @@
+# ============================================================================
+# ASKA dedicated server (опциональный compose). Запуск:
+#   cp .env.aska.example .env.aska   # вписать ASKA_AUTH_TOKEN (Steam GSLT)
+#   make aska-up
+# Подробности: ASKA.md
+# ============================================================================
+name: homelab-aska
+
+services:
+  aska:
+    image: jimbit0/aska-dedicated-server:experimental
+    container_name: aska-server
+    restart: unless-stopped
+    # Игре нужно до 75 секунд, чтобы сохраниться и выйти; дефолтных 10 мало.
+    stop_grace_period: 90s
+    mem_limit: ${ASKA_MEM_LIMIT:-8g}
+    env_file:
+      - .env.aska
+    environment:
+      WINEDLLOVERRIDES: "mshtml=;winhttp=n,b"
+      # .NET 6 (BepInEx) под Wine: отключить W^X, иначе CoreCLR может зависать.
+      DOTNET_EnableWriteXorExecute: "0"
+      COMPlus_EnableWriteXorExecute: "0"
+    ports:
+      - "${ASKA_PORT:-27015}:27015/udp"
+      - "${ASKA_QUERY_PORT:-27016}:27016/udp"
+    volumes:
+      # Файлы сервера (скачиваются SteamCMD при первом старте).
+      - ${ASKA_DATA_DIR:-/mnt/hdd2/docker/aska}/server:/home/steam/aska_server
+      # Сохранения и бэкапы (backups/ внутри).
+      - ${ASKA_DATA_DIR:-/mnt/hdd2/docker/aska}/saves:/aska-saves
+      # BepInEx целиком: моды кладём в plugins/, настройки модов — в config/.
+      - ${ASKA_DATA_DIR:-/mnt/hdd2/docker/aska}/bepinex:/home/steam/aska_server/BepInEx
+      # Wine-префикс с установленным wine-mono (нужен для BepInEx/.NET под Wine).
+      - ${ASKA_DATA_DIR:-/mnt/hdd2/docker/aska}/prefix:/home/steam/prefix
+    # ntsync ускоряет синхронизацию Wine. Нужен модуль ntsync (ядро 6.14+).
+    # На хосте без /dev/ntsync уберите эту секцию — Wine упадёт на wineserver.
+    devices:
+      - /dev/ntsync
+    labels:
+      # Пока этот контейнер работает, game mode гасит остальные сервисы.
+      homelab.game: "true"
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

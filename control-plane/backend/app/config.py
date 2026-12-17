@@ -42,11 +42,20 @@ class Settings:
     docker_host: str
     docker_api_version: str
     app_name: str = "HomeLab Control Plane"
+    allow_container_actions: bool = False
+    protected_containers: tuple[str, ...] = ("homelab-socket-proxy", "homelib-nginx")
 
 
 def load_settings() -> Settings:
     data_dir = Path(os.environ.get("CONTROL_PLANE_DATA_DIR", "/var/lib/homelab-control-plane"))
     catalog_default = Path(__file__).resolve().parents[2] / "catalog" / "apps.json"
+    protected = tuple(
+        name.strip()
+        for name in os.environ.get(
+            "CONTROL_PLANE_PROTECTED_CONTAINERS", "homelab-socket-proxy,homelib-nginx"
+        ).split(",")
+        if name.strip()
+    )
     return Settings(
         data_dir=data_dir,
         db_path=Path(os.environ.get("CONTROL_PLANE_DB", str(data_dir / "control.db"))),
@@ -70,4 +79,6 @@ def load_settings() -> Settings:
         upgrade_pending=_bool("CONTROL_PLANE_UPGRADE_PENDING", True),
         docker_host=os.environ.get("DOCKER_HOST", "tcp://127.0.0.1:2375"),
         docker_api_version=os.environ.get("CONTROL_PLANE_DOCKER_API", ""),
+        allow_container_actions=_bool("CONTROL_PLANE_ALLOW_CONTAINER_ACTIONS", False),
+        protected_containers=protected,
     )

@@ -481,6 +481,150 @@
           }
         }
       }
+    },
+    {
+      "id": "aska",
+      "name": "ASKA Dedicated Server",
+      "category": "games",
+      "description": "Выделенный сервер ASKA (Wine + BepInEx 6); game mode освобождает RAM, останавливая остальные контейнеры",
+      "icon": "🎮",
+      "min_ram_mb": 2048,
+      "disk_gb": 2,
+      "requires_upgrade": false,
+      "images": [
+        {
+          "ref": "aska-server-wrapper:local",
+          "role": "main"
+        }
+      ],
+      "install": {
+        "container_name": "aska-server",
+        "restart": "on-failure",
+        "stop_grace_period": "90s",
+        "cpus": 4.0,
+        "mem_limit_mb": 8192,
+        "labels": {
+          "homelab.game": "true"
+        },
+        "devices": [
+          "/dev/ntsync"
+        ],
+        "ports": [
+          {
+            "host": 27015,
+            "container": 27015,
+            "protocol": "udp"
+          },
+          {
+            "host": 27016,
+            "container": 27016,
+            "protocol": "udp"
+          }
+        ],
+        "volumes": [
+          {
+            "source": "/mnt/hdd2/docker/aska/server",
+            "target": "/home/steam/aska_server"
+          },
+          {
+            "source": "/mnt/hdd2/docker/aska/saves",
+            "target": "/aska-saves"
+          },
+          {
+            "source": "/mnt/hdd2/docker/aska/bepinex-wrapper",
+            "target": "/aska-bepinex"
+          }
+        ],
+        "environment": {
+          "TZ": "Europe/Moscow",
+          "ASKA_DISPLAY_NAME": "New Journey",
+          "ASKA_SERVER_NAME": "Malkav Home Server",
+          "ASKA_SEED": "oBJxPpW93lqdv7PQz7DvPLGz7G1yFJK8NvkAeDxSsrlBypKa",
+          "ASKA_SAVE_ID": "bfdda_101226225350",
+          "ASKA_PASSWORD": "",
+          "ASKA_REGION": "default",
+          "ASKA_MODE": "normal",
+          "ASKA_MAX_PLAYERS": "4",
+          "ASKA_KEEP_WORLD_ALIVE": "false",
+          "ASKA_AUTOSAVE_STYLE": "every 5 minutes",
+          "ASKA_STEAM_GAME_PORT": "27015",
+          "ASKA_STEAM_QUERY_PORT": "27016",
+          "ASKA_SKIP_STEAM_UPDATE": "1",
+          "ASKA_STEAM_VALIDATE": "0",
+          "ASKA_SAVE_BACKUP": "1",
+          "ASKA_KEEP_SAVES": "3",
+          "ASKA_NTSYNC_ENABLED": "auto",
+          "ASKA_WORKER_THREADS": "",
+          "ASKA_XVFB_SCREEN": "800x600x16",
+          "ASKA_REQUIRE_SAVE": "1",
+          "ASKA_QUARANTINE_STALE_BEPINEX": "1",
+          "ASKA_RESTART_ENABLED": "1",
+          "ASKA_RESTART_MAX_ATTEMPTS": "5",
+          "ASKA_RESTART_WINDOW_SEC": "600",
+          "ASKA_RESTART_BACKOFF_SEC": "10",
+          "BEPINEX_ENABLED": "1",
+          "ASKA_CRASH_PATTERN": "Crash!!!"
+        }
+      }
+    },
+    {
+      "id": "valheim",
+      "name": "Valheim Dedicated Server",
+      "category": "games",
+      "description": "Выделенный сервер Valheim (Linux + BepInEx 5, game mode); запуск из панели",
+      "icon": "🌲",
+      "min_ram_mb": 2048,
+      "disk_gb": 5,
+      "requires_upgrade": false,
+      "images": [
+        {
+          "ref": "ghcr.io/community-valheim-tools/valheim-server@sha256:f34d67ba8023e343b10ffda0144759a8c8d986f276510460315a01051bed8a6d",
+          "role": "main"
+        }
+      ],
+      "install": {
+        "container_name": "valheim-server",
+        "restart": "unless-stopped",
+        "stop_grace_period": "2m",
+        "cpus": 4.0,
+        "mem_limit_mb": 4096,
+        "cap_add": [
+          "sys_nice"
+        ],
+        "labels": {
+          "homelab.game": "true"
+        },
+        "ports": [
+          {
+            "host": 2456,
+            "container": 2456,
+            "protocol": "udp"
+          },
+          {
+            "host": 2457,
+            "container": 2457,
+            "protocol": "udp"
+          },
+          {
+            "host": 2458,
+            "container": 2458,
+            "protocol": "udp"
+          }
+        ],
+        "volumes": [
+          {
+            "source": "/mnt/hdd2/docker/valheim/config",
+            "target": "/config"
+          },
+          {
+            "source": "/mnt/hdd2/docker/valheim/data",
+            "target": "/opt/valheim"
+          }
+        ],
+        "env_file": [
+          "/mnt/hdd2/docker/valheim/.env"
+        ]
+      }
     }
   ]
 }

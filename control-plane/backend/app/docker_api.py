@@ -56,6 +56,23 @@ class DockerClient:
         version = self.settings.docker_api_version.strip()
         return f"/{version}" if version else ""
 
+    async def container_action(self, container_id: str, action: str) -> None:
+        """start / stop / restart a single container through the socket proxy."""
+        if action not in {"start", "stop", "restart"}:
+            raise ValueError(f"unsupported container action: {action}")
+        path = f"{self._api_prefix()}/containers/{quote(container_id, safe='')}/{action}"
+        if action in {"stop", "restart"}:
+            path += "?t=20"
+        try:
+            async with await self._client() as client:
+                response = await client.post(path)
+        except httpx.HTTPError as exc:
+            raise DockerUnavailable(str(exc)) from exc
+        if response.status_code >= 400:
+            raise DockerUnavailable(
+                f"Docker {action} {container_id}: HTTP {response.status_code}"
+            )
+
     async def version(self) -> dict[str, Any]:
         return await self._get("/version")
 

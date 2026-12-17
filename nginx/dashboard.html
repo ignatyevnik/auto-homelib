@@ -585,6 +585,8 @@ h1 {
     box-shadow: var(--card-shadow), 0 0 22px var(--accent-soft);
 }
 
+.service-card[hidden] { display: none; }
+
 .printer-live {
     display: flex;
     justify-content: space-between;
@@ -728,6 +730,12 @@ h1 {
     font-size: clamp(0.66rem, 1.2vw, 0.72rem);
     font-style: italic;
     overflow-wrap: anywhere;
+}
+
+.service-note.game-mods {
+    color: #f0c14b;
+    font-style: normal;
+    font-weight: 600;
 }
 
 .formats {
@@ -1148,6 +1156,35 @@ h1 {
         
         <!-- Сервисы -->
         <div class="services-grid">
+            <!-- Игровой сервер (ASKA / Valheim): карточка появляется, пока сервер запущен -->
+            <a href="/apps/" class="service-card" id="game-card" hidden
+               title="Управление игровым сервером — в панели /apps/">
+                <div class="service-icon">🎮</div>
+                <div class="service-name" id="game-name">Game Server</div>
+                <div class="service-port" id="game-addr">udp</div>
+                <div class="service-note" id="game-players">сервер запущен</div>
+                <div class="service-note game-mods" id="game-mods" hidden></div>
+                <div class="formats">
+                    <span class="format-tag" id="game-state">running</span>
+                    <span class="format-tag" id="game-kind">game</span>
+                    <span class="format-tag">game mode</span>
+                </div>
+            </a>
+
+            <!-- Уведомление о модах Valheim: только оповещение, без автозагрузки -->
+            <div class="service-card" id="mods-notice-card" hidden
+                 title="Моды Valheim: проверка и подтверждение установки">
+                <div class="service-icon">🧩</div>
+                <div class="service-name" id="mods-notice-name">Моды Valheim</div>
+                <div class="service-note game-mods" id="mods-notice-text"></div>
+                <div class="formats">
+                    <span class="format-tag" id="mods-notice-tag">подтверждение</span>
+                </div>
+            </div>
+
+            <!-- Приложения, установленные через Control Plane: карточки строятся из Docker -->
+            <div id="installed-apps" style="display: contents"></div>
+
             <!-- Immich (опционально) -->
             <a href="#" class="service-card" target="_blank" rel="noopener" data-port="2283">
                 <div class="service-icon">🖼️</div>
@@ -1472,6 +1509,172 @@ h1 {
         document.querySelectorAll('[data-port]').forEach((link) => {
             link.href = directUrl(link.dataset.port);
         });
+
+        // Игровые серверы (ASKA / Valheim): hardware-api смотрит docker.
+        const GAME_TEMPLATE = document.getElementById('game-card');
+        const MODS_NOTICE_CARD = document.getElementById('mods-notice-card');
+
+        function valheimModsText(mods) {
+            if (!mods) return '';
+            if (mods.pending > 0) {
+                const parts = [];
+                if (mods.installed > 0) parts.push(`установлено ${mods.installed}`);
+                parts.push(`доступно ${mods.pending}`);
+                return `⚠ Моды: ${parts.join(' · ')} — требуется подтверждение (./valheim.sh mods update)`;
+            }
+            if (mods.errors > 0) {
+                return `⚠ Проверка модов: ошибок ${mods.errors}`;
+            }
+            if (mods.installed > 0) {
+                return `Моды: установлено ${mods.installed}`;
+            }
+            if (mods.local_plugins > 0) {
+                return `Моды: в plugins/patchers ${mods.local_plugins} DLL — установка обновлений после подтверждения`;
+            }
+            return '';
+        }
+
+        function fillGameCard(card, game) {
+            card.classList.add('game-card-dynamic');
+            card.removeAttribute('id');
+            card.hidden = false;
+            card.querySelectorAll('[id]').forEach((node) => node.removeAttribute('id'));
+            const icon = card.querySelector('.service-icon');
+            if (icon) icon.textContent = game.icon || '🎮';
+            const name = card.querySelector('.service-name');
+            if (name) name.textContent = game.name || 'Game Server';
+            const port = game.port || game.query_port;
+            const addr = card.querySelector('.service-port');
+            if (addr) addr.textContent = port ? `${HOST}:${port} · udp` : 'udp';
+
+            const infoParts = [];
+            if (game.day !== null && game.day !== undefined) {
+                infoParts.push(`день ${game.day}`);
+            }
+            if (game.players !== null && game.players !== undefined && game.max_players) {
+                infoParts.push(`${game.players}/${game.max_players} игроков`);
+            } else if (game.max_players) {
+                infoParts.push(`до ${game.max_players} игроков`);
+            }
+            if (game.kind === 'valheim') {
+                if (game.world_name) infoParts.push(`мир ${game.world_name}`);
+            } else if (game.map) {
+                infoParts.push(game.map);
+            } else if (game.server_name) {
+                infoParts.push(game.server_name);
+            }
+            const players = infoParts.length ? infoParts.join(' · ') : 'сервер запущен';
+            const note = card.querySelector('.service-note');
+            if (note) note.textContent = players;
+
+            const modsNote = card.querySelector('.game-mods');
+            if (modsNote) {
+                const modsText = valheimModsText(game.mods);
+                modsNote.textContent = modsText;
+                modsNote.hidden = !modsText;
+            }
+
+            let state = 'запущен';
+            if (game.online) state = 'в игре';
+            else if (game.session === 'open') state = 'сессия открыта';
+            else if (game.session === 'restarting') state = 'перезапуск сессии';
+            const tags = card.querySelectorAll('.format-tag');
+            if (tags[0]) tags[0].textContent = state;
+            if (tags[1]) tags[1].textContent = game.kind || 'game';
+        }
+
+        async function refreshGameServer() {
+            if (!GAME_TEMPLATE) return;
+            // Первый запрос может быть медленным: hardware-api опрашивает Steam A2S.
+            const data = await getJSON('/api/hw/games', 8000);
+            const games = (data && data.games) || [];
+            document.querySelectorAll('.game-card-dynamic').forEach((node) => node.remove());
+            GAME_TEMPLATE.hidden = true;
+            games.forEach((game) => {
+                const card = GAME_TEMPLATE.cloneNode(true);
+                fillGameCard(card, game);
+                GAME_TEMPLATE.parentNode.insertBefore(card, GAME_TEMPLATE);
+            });
+
+            if (MODS_NOTICE_CARD) {
+                const notices = (data && data.mods_notices) || [];
+                const notice = notices[0];
+                const mods = notice && notice.mods;
+                const text = valheimModsText(mods);
+                if (!mods || !text) {
+                    MODS_NOTICE_CARD.hidden = true;
+                } else {
+                    const textEl = document.getElementById('mods-notice-text');
+                    const tagEl = document.getElementById('mods-notice-tag');
+                    if (textEl) textEl.textContent = text.replace(/^⚠\s*/, '');
+                    if (tagEl) {
+                        tagEl.textContent = mods.pending > 0
+                            ? 'требуется подтверждение'
+                            : mods.errors > 0 ? 'ошибка проверки' : 'актуально';
+                    }
+                    MODS_NOTICE_CARD.hidden = false;
+                }
+            }
+        }
+
+        const INSTALLED_APPS = document.getElementById('installed-apps');
+        const APP_ICONS = { gitea: '🦊', 'it-tools': '🛠️', dozzle: '🐳' };
+        const APP_NOTES = {
+            gitea: 'локальный Git-сервер',
+            'it-tools': 'утилиты разработчика',
+            dozzle: 'логи Docker'
+        };
+
+        async function refreshInstalledApps() {
+            if (!INSTALLED_APPS) return;
+            const data = await getJSON('/api/hw/apps', 5000);
+            const apps = (data && data.apps) || [];
+            INSTALLED_APPS.innerHTML = '';
+            apps.forEach((app) => {
+                const link = document.createElement('a');
+                link.className = 'service-card';
+                link.target = '_blank';
+                link.rel = 'noopener';
+                link.href = directUrl(app.port);
+                if (!app.running) {
+                    link.style.opacity = '0.65';
+                }
+
+                const icon = document.createElement('div');
+                icon.className = 'service-icon';
+                icon.textContent = APP_ICONS[app.id] || '🧩';
+                link.appendChild(icon);
+
+                const name = document.createElement('div');
+                name.className = 'service-name';
+                name.textContent = app.name || app.id;
+                link.appendChild(name);
+
+                const port = document.createElement('div');
+                port.className = 'service-port';
+                port.textContent = `:${app.port}`;
+                link.appendChild(port);
+
+                const note = document.createElement('div');
+                note.className = 'service-note';
+                note.textContent = APP_NOTES[app.id] || (app.running ? 'приложение панели' : 'остановлено');
+                link.appendChild(note);
+
+                const formats = document.createElement('div');
+                formats.className = 'formats';
+                const tag = document.createElement('span');
+                tag.className = 'format-tag';
+                tag.textContent = 'app';
+                formats.appendChild(tag);
+                const stateTag = document.createElement('span');
+                stateTag.className = 'format-tag';
+                stateTag.textContent = app.running ? 'панель' : 'остановлен';
+                formats.appendChild(stateTag);
+                link.appendChild(formats);
+
+                INSTALLED_APPS.appendChild(link);
+            });
+        }
 
         async function checkServiceStatus() {
             for (const svc of SERVICES) {
@@ -1811,7 +2014,7 @@ h1 {
             }
 
             // Hardware API: модель CPU и резервные данные по GPU/дискам
-            const hw = await getJSON(`${PROTOCOL}//${HOST}:8089/api/hardware`, 2500);
+            const hw = await getJSON('/api/hw/hardware', 2500);
             if (hw && hw.cpu) {
                 if (hw.cpu.model) document.getElementById('cpu-model').textContent = hw.cpu.model;
                 if (hw.cpu.cores) {
@@ -1872,8 +2075,12 @@ h1 {
         // ==================== ЗАПУСК ====================
         fetchSystemData();
         checkServiceStatus();
+        refreshGameServer();
+        refreshInstalledApps();
         setInterval(fetchSystemData, 5000);
         setInterval(checkServiceStatus, 30000);
+        setInterval(refreshGameServer, 15000);
+        setInterval(refreshInstalledApps, 30000);
         
         // ==================== КАРТА ====================
         const mapStatusEl = document.getElementById('map-status');

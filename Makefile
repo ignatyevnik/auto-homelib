@@ -12,10 +12,12 @@ WEB_PORT     ?= 24
 SERVICE      ?=
 PHOTOS_COMPOSE = $(COMPOSE) --env-file .env.immich -f docker-compose.photos.yml
 PENPOT_COMPOSE = $(COMPOSE) --env-file .env.penpot -f docker-compose.penpot.yml
+ASKA_COMPOSE   = $(COMPOSE) --env-file .env.aska -f docker-compose.aska.yml
 
 .PHONY: help install start stop restart logs status fix-perms test-network \
         maps-doctor maps-status pmtiles-info hardware-api boot-enable photos-up photos-down photos-logs \
-        penpot-up penpot-down penpot-logs penpot-status clean
+        penpot-up penpot-down penpot-logs penpot-status \
+        aska-up aska-down aska-logs aska-status game-mode game-on game-off game-status clean
 
 help:
 	@echo "HomeLab — команды управления"
@@ -40,6 +42,14 @@ help:
 	@echo "  make penpot-down   остановить Penpot"
 	@echo "  make penpot-logs   логи Penpot"
 	@echo "  make penpot-status статус Penpot"
+	@echo "  make aska-up       запустить ASKA dedicated server (нужен .env.aska)"
+	@echo "  make aska-down     остановить ASKA"
+	@echo "  make aska-logs     логи ASKA"
+	@echo "  make aska-status   статус ASKA и последние строки игрового лога"
+	@echo "  make game-mode     поставить watcher игрового режима (systemd)"
+	@echo "  make game-on       принудительно остановить лишние контейнеры"
+	@echo "  make game-off      вернуть контейнеры и снять ручной режим"
+	@echo "  make game-status   что сейчас с игровым режимом"
 	@echo "  make clean         очистить неиспользуемые образы Docker"
 	@echo ""
 	@echo "Примеры:"
@@ -158,6 +168,41 @@ penpot-logs:
 
 penpot-status:
 	@$(PENPOT_COMPOSE) ps
+
+aska-up:
+	@test -f .env.aska || (echo "Нет .env.aska. Сначала: cp .env.aska.example .env.aska && nano .env.aska"; exit 1)
+	@mkdir -p /mnt/hdd2/docker/aska/server /mnt/hdd2/docker/aska/saves /mnt/hdd2/docker/aska/bepinex/plugins /mnt/hdd2/docker/aska/bepinex/config 2>/dev/null || true
+	@$(ASKA_COMPOSE) up -d
+	@echo "ASKA: первый старт качает сервер из Steam, следите: make aska-logs"
+
+aska-down:
+	@$(ASKA_COMPOSE) down
+
+aska-logs:
+	@$(ASKA_COMPOSE) logs -f --tail=100
+
+aska-status:
+	@$(ASKA_COMPOSE) ps
+	@docker exec aska-server tail -n 15 /home/steam/aska_server/logs/aska_game_output.log 2>/dev/null || true
+
+game-mode:
+	@echo "== Игровой режим: watcher =="
+	@sudo install -d -m 700 /var/lib/homelab-game-mode
+	@sudo install -m 755 scripts/game-mode.sh /opt/homelab/game-mode.sh
+	@sudo install -m 755 scripts/game-mode-watch.sh /opt/homelab/game-mode-watch.sh
+	@sudo install -m 644 scripts/homelab-game-mode.service /etc/systemd/system/homelab-game-mode.service
+	@sudo systemctl daemon-reload
+	@sudo systemctl enable --now homelab-game-mode
+	@sudo systemctl status --no-pager homelab-game-mode | head -12
+
+game-on:
+	@sudo bash scripts/game-mode.sh on
+
+game-off:
+	@sudo bash scripts/game-mode.sh off
+
+game-status:
+	@sudo bash scripts/game-mode.sh status
 
 clean:
 	@echo "== Очистка Docker =="

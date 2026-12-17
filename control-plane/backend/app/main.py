@@ -133,6 +133,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             path="/",
         )
 
+    def container_is_protected(container: dict[str, Any]) -> bool:
+        labels = container.get("labels") or {}
+        return (
+            container.get("name", "") in settings.protected_containers
+            or labels.get("homelab.protected") == "true"
+        )
+
     @app.get("/healthz")
     def healthz() -> dict[str, str]:
         return {"status": "ok"}
@@ -286,7 +293,69 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         for container in data:
             container["imported"] = container["id"] in imported
             container["imported_at"] = imported.get(container["id"])
-        return {"containers": data, "read_only": settings.read_only}
+            container["protected"] = container_is_protected(container)
+            container["managed_app"] = (container.get("labels") or {}).get("homelab.app-id")
+        return {
+            "containers": data,
+            "read_only": settings.read_only,
+            "allow_actions": settings.allow_container_actions,
+            "protected": list(settings.protected_containers),
+        }
+
+    @app.post("/api/containers/{container_id}/{action}")
+    async def container_action(
+        container_id: str,
+        action: str,
+        request: Request,
+        connection: sqlite3.Connection = Depends(get_connection),
+        session: sqlite3.Row = Depends(require_csrf),
+    ) -> dict[str, Any]:
+        if not settings.allow_container_actions:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=(
+                    "container control is disabled "
+                    "(set CONTROL_PLANE_ALLOW_CONTAINER_ACTIONS=true)"
+                ),
+            )
+        if action not in {"start", "stop", "restart"}:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="unknown action")
+        try:
+            data = await request.app.state.docker.containers()
+        except DockerUnavailable as exc:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=f"Docker unavailable: {exc}",
+            ) from exc
+        container = next(
+            (
+                item
+                for item in data
+                if item["id"] == container_id or item["name"] == container_id
+            ),
+            None,
+        )
+        if not container:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="container not found")
+        if container_is_protected(container):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"container {container['name']} is protected",
+            )
+        try:
+            await request.app.state.docker.container_action(container["name"], action)
+        except DockerUnavailable as exc:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=f"Docker unavailable: {exc}",
+            ) from exc
+        log_event(
+            connection,
+            f"container_{action}",
+            f"{session['username']} {action} {container['name']}",
+            meta={"container": container["name"], "action": action},
+        )
+        return {"ok": True, "action": action, "container": container["name"]}
 
     @app.post("/api/containers/{container_id}/import")
     async def import_container(

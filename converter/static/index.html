@@ -13,13 +13,16 @@ button,input,select{font:inherit}button{cursor:pointer}[hidden]{display:none!imp
 .logo{font-size:1.05rem;letter-spacing:.12em;text-transform:uppercase}.logo b{color:var(--accent)}.sub{color:var(--muted);font-size:.78rem;margin:6px 0 20px}
 label{display:block;margin:12px 0 5px;color:var(--muted);font-size:.7rem;text-transform:uppercase;letter-spacing:.05em}
 input,select{width:100%;padding:10px 11px;background:var(--panel2);border:1px solid var(--border);border-radius:8px;color:var(--text);outline:none}input:focus,select:focus{border-color:var(--accent2)}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:8px 13px;border:1px solid var(--border);border-radius:8px;background:var(--panel2);color:var(--accent);font-size:.72rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase}.btn:hover:not(:disabled){border-color:var(--accent2);background:rgba(77,163,255,.12)}.btn.primary{background:rgba(77,163,255,.18);border-color:#2f5d8a;color:#b9dcff}.btn:disabled{opacity:.4;cursor:not-allowed}.btn-wide{width:100%;margin-top:15px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;min-height:38px;padding:8px 13px;border:1px solid var(--border);border-radius:8px;background:var(--panel2);color:var(--accent);font-size:.72rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase}.btn:hover:not(:disabled){border-color:var(--accent2);background:rgba(77,163,255,.12)}.btn.primary{background:rgba(77,163,255,.18);border-color:#2f5d8a;color:#b9dcff}.btn:disabled{opacity:.4;cursor:not-allowed}.btn-wide{width:100%;margin-top:15px}
+.back-link{display:inline-block;margin-top:16px;color:var(--muted);font-size:.72rem;text-decoration:none}.back-link:hover{color:var(--accent)}
+.topbar .actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .shell{max-width:1000px;margin:0 auto;padding:18px}.topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0 18px;border-bottom:1px solid var(--border)}
 .card{margin-top:18px;padding:18px;background:var(--panel);border:1px solid var(--border);border-radius:12px}.drop{border:1px dashed var(--border);border-radius:10px;padding:22px;text-align:center;color:var(--muted)}.drop strong{color:var(--text)}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:700px){.grid{grid-template-columns:1fr}}
 .status{margin-top:14px;padding:10px;border:1px solid var(--border);border-radius:8px;color:var(--muted);font-size:.78rem}.status.error{color:#ff9a9a;border-color:#5a2a2a}.status.done{color:#8cf0c0;border-color:#245b42}
 .job{padding:9px 0;border-bottom:1px solid var(--border);font-size:.76rem}.job small{color:var(--muted)}.job a{color:var(--accent);text-decoration:none}
 .notice{margin-top:12px;padding:9px 11px;border:1px solid var(--border);border-radius:8px;color:var(--muted);font-size:.74rem}.notice.error{color:#ff9a9a;border-color:#5a2a2a}
+.pw-wrap{position:relative}.pw-wrap input{padding-right:42px}.pw-toggle{position:absolute;top:50%;right:5px;transform:translateY(-50%);display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--muted)}.pw-toggle:hover{color:var(--accent);background:rgba(140,200,255,.1)}.pw-toggle:focus-visible{outline:2px solid var(--accent2);outline-offset:1px}.pw-toggle svg{width:18px;height:18px}.pw-toggle .eye-off{display:none}.pw-toggle[aria-pressed="true"] .eye-on{display:none}.pw-toggle[aria-pressed="true"] .eye-off{display:block}
 </style>
 </head>
 <body>
@@ -27,15 +30,25 @@ input,select{width:100%;padding:10px 11px;background:var(--panel2);border:1px so
   <div class="logo">⇄ <b>HOMELAB</b> CONVERTER</div>
   <div class="sub">Документы и изображения → нужный формат</div>
   <label for="password">Пароль конвертера</label>
-  <input id="password" type="password" autocomplete="current-password">
+  <div class="pw-wrap">
+    <input id="password" type="password" autocomplete="current-password">
+    <button class="pw-toggle" type="button" data-pw-toggle="password" aria-pressed="false" aria-label="Показать пароль" title="Показать пароль">
+      <svg class="eye-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.7"/></svg>
+      <svg class="eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.7"/><path d="M3 3l18 18"/></svg>
+    </button>
+  </div>
   <button id="login" class="btn primary btn-wide" type="button">Войти</button>
   <div id="auth-notice" class="notice" hidden></div>
+  <a class="back-link" href="/">← На дашборд</a>
 </div></section>
 
 <section id="app" class="shell" hidden>
   <header class="topbar">
     <div class="logo">⇄ <b>HOMELAB</b> CONVERTER</div>
-    <button id="logout" class="btn" type="button">Выйти</button>
+    <div class="actions">
+      <a class="btn" href="/" title="На главную страницу дашборда">← Дашборд</a>
+      <button id="logout" class="btn" type="button">Выйти</button>
+    </div>
   </header>
 
   <div class="card">
@@ -199,6 +212,20 @@ input,select{width:100%;padding:10px 11px;background:var(--panel2);border:1px so
   $('file').addEventListener('change', updateTargets);
   $('convert').addEventListener('click', submit);
   $('logout').addEventListener('click', async () => { try { await api('/logout', {method:'POST'}); } catch (_) {} csrf=''; showAuth(); });
+  document.querySelectorAll('[data-pw-toggle]').forEach(button => {
+    const input = $(button.dataset.pwToggle);
+    if (!input) return;
+    const word = button.dataset.pwWord || 'пароль';
+    button.addEventListener('click', () => {
+      const wasHidden = input.type === 'password';
+      input.type = wasHidden ? 'text' : 'password';
+      const text = (wasHidden ? 'Скрыть ' : 'Показать ') + word;
+      button.setAttribute('aria-pressed', wasHidden ? 'true' : 'false');
+      button.setAttribute('aria-label', text);
+      button.title = text;
+    });
+  });
+
   boot();
 })();
 </script>

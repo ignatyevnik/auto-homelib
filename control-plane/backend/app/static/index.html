@@ -59,11 +59,36 @@ input, select {
   outline: none;
 }
 input:focus, select:focus { border-color: var(--accent-2); }
+.pw-wrap { position: relative; }
+.pw-wrap input { padding-right: 42px; }
+.pw-toggle {
+  position: absolute;
+  top: 50%;
+  right: 5px;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+}
+.pw-toggle:hover { color: var(--accent); background: rgba(140, 200, 255, 0.1); }
+.pw-toggle:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 1px; }
+.pw-toggle svg { width: 18px; height: 18px; }
+.pw-toggle .eye-off { display: none; }
+.pw-toggle[aria-pressed="true"] .eye-on { display: none; }
+.pw-toggle[aria-pressed="true"] .eye-off { display: block; }
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
+  text-decoration: none;
   min-height: 38px;
   padding: 8px 13px;
   border: 1px solid var(--border);
@@ -80,6 +105,14 @@ input:focus, select:focus { border-color: var(--accent-2); }
 .btn.danger { color: var(--danger); }
 .btn:disabled { opacity: 0.38; cursor: not-allowed; }
 .btn-wide { width: 100%; margin-top: 15px; }
+.back-link {
+  display: inline-block;
+  margin-top: 16px;
+  color: var(--muted);
+  font-size: 0.72rem;
+  text-decoration: none;
+}
+.back-link:hover { color: var(--accent); }
 .notice {
   margin-top: 14px;
   padding: 9px 11px;
@@ -100,6 +133,7 @@ input:focus, select:focus { border-color: var(--accent-2); }
   border-bottom: 1px solid var(--border);
 }
 .topbar .left { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.topbar .actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .badge {
   display: inline-flex;
   align-items: center;
@@ -128,8 +162,10 @@ input:focus, select:focus { border-color: var(--accent-2); }
 .toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
 .toolbar input { flex: 1 1 260px; }
 .toolbar select { flex: 0 1 190px; }
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; align-items: stretch; }
 .card {
+  display: flex;
+  flex-direction: column;
   padding: 14px;
   background: var(--panel);
   border: 1px solid var(--border);
@@ -148,8 +184,15 @@ input:focus, select:focus { border-color: var(--accent-2); }
 }
 .state.installed { color: var(--ok); }
 .state.blocked { color: var(--warn); }
-.card-actions { display: flex; gap: 6px; margin-top: 12px; }
-.card-actions .btn { flex: 1; min-height: 32px; font-size: 0.63rem; }
+.card-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 12px;
+}
+.card-actions.multi { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.card-actions .btn { width: 100%; min-width: 0; min-height: 32px; padding: 6px 8px; font-size: 0.63rem; }
 .table { width: 100%; border-collapse: collapse; font-size: 0.76rem; }
 .table th, .table td { padding: 9px 8px; border-bottom: 1px solid var(--border); text-align: left; }
 .table th { color: var(--muted); font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.05em; }
@@ -229,11 +272,23 @@ input:focus, select:focus { border-color: var(--accent-2); }
     <form id="setup-form" hidden>
       <div class="notice">Первый запуск. Введите одноразовый токен из файла <code>setup-token</code>.</div>
       <label for="setup-token">Setup token</label>
-      <input id="setup-token" type="password" autocomplete="off" required>
+      <div class="pw-wrap">
+        <input id="setup-token" type="password" autocomplete="off" required>
+        <button class="pw-toggle" type="button" data-pw-toggle="setup-token" data-pw-word="токен" aria-pressed="false" aria-label="Показать токен" title="Показать токен">
+          <svg class="eye-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.7"/></svg>
+          <svg class="eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.7"/><path d="M3 3l18 18"/></svg>
+        </button>
+      </div>
       <label for="setup-user">Логин</label>
       <input id="setup-user" type="text" value="admin" autocomplete="username" required>
       <label for="setup-pass">Пароль (минимум 10 символов)</label>
-      <input id="setup-pass" type="password" minlength="10" autocomplete="new-password" required>
+      <div class="pw-wrap">
+        <input id="setup-pass" type="password" minlength="10" autocomplete="new-password" required>
+        <button class="pw-toggle" type="button" data-pw-toggle="setup-pass" aria-pressed="false" aria-label="Показать пароль" title="Показать пароль">
+          <svg class="eye-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.7"/></svg>
+          <svg class="eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.7"/><path d="M3 3l18 18"/></svg>
+        </button>
+      </div>
       <button class="btn primary btn-wide" type="submit">Создать панель</button>
     </form>
 
@@ -241,11 +296,18 @@ input:focus, select:focus { border-color: var(--accent-2); }
       <label for="login-user">Логин</label>
       <input id="login-user" type="text" autocomplete="username" required>
       <label for="login-pass">Пароль</label>
-      <input id="login-pass" type="password" autocomplete="current-password" required>
+      <div class="pw-wrap">
+        <input id="login-pass" type="password" autocomplete="current-password" required>
+        <button class="pw-toggle" type="button" data-pw-toggle="login-pass" aria-pressed="false" aria-label="Показать пароль" title="Показать пароль">
+          <svg class="eye-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.7"/></svg>
+          <svg class="eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.7"/><path d="M3 3l18 18"/></svg>
+        </button>
+      </div>
       <button class="btn primary btn-wide" type="submit">Войти</button>
     </form>
 
     <div id="auth-notice" class="notice" hidden></div>
+    <a class="back-link" href="/">← На дашборд</a>
   </div>
 </section>
 
@@ -256,7 +318,10 @@ input:focus, select:focus { border-color: var(--accent-2); }
       <span id="readonly-badge" class="badge readonly">read-only</span>
       <span id="user-label" class="badge"></span>
     </div>
-    <button id="logout" class="btn danger" type="button">Выйти</button>
+    <div class="actions">
+      <a class="btn" href="/" title="На главную страницу дашборда">← Дашборд</a>
+      <button id="logout" class="btn danger" type="button">Выйти</button>
+    </div>
   </header>
 
   <div class="tabs">
@@ -280,7 +345,7 @@ input:focus, select:focus { border-color: var(--accent-2); }
   <main id="tab-containers" hidden>
     <div class="toolbar">
       <button id="refresh-containers" class="btn" type="button">Обновить</button>
-      <span class="meta">Только просмотр. Существующие контейнеры не изменяются.</span>
+      <span id="containers-hint" class="meta">Только просмотр.</span>
     </div>
     <div id="containers-list"></div>
   </main>
@@ -508,7 +573,7 @@ input:focus, select:focus { border-color: var(--accent-2); }
         </div>
         <div class="card-desc">${escapeHtml(app.description)}</div>
         <div class="meta">${app.min_ram_mb} МБ RAM · ${app.disk_gb} ГБ · ${escapeHtml(app.category)}</div>
-        <div class="card-actions">${actionButtons}</div>
+        <div class="card-actions${app.installed ? ' multi' : ''}">${actionButtons}</div>
         ${reason ? `<div class="meta" style="margin-top:7px">${escapeHtml(reason)}</div>` : ''}
       `;
       card.querySelectorAll('button').forEach((button) => {
@@ -564,6 +629,15 @@ input:focus, select:focus { border-color: var(--accent-2); }
     const target = $('containers-list');
     try {
       const data = await api('/containers');
+      const allow = !!data.allow_actions;
+      const hint = $('containers-hint');
+      if (hint) {
+        const protectedList = (data.protected || []).join(', ');
+        hint.textContent = allow
+          ? 'Можно запускать, останавливать и перезапускать контейнеры.'
+            + (protectedList ? ' Защищены: ' + protectedList + '.' : '')
+          : 'Только просмотр: управление контейнерами выключено в настройках панели.';
+      }
       if (!data.containers.length) {
         target.innerHTML = '<div class="empty">Контейнеры не найдены</div>';
         return;
@@ -575,6 +649,19 @@ input:focus, select:focus { border-color: var(--accent-2); }
         const importButton = container.imported
           ? `<button class="btn" data-remove="${escapeHtml(container.id)}" type="button">Убрать</button>`
           : `<button class="btn" data-import="${escapeHtml(container.id)}" type="button">Импорт</button>`;
+        const running = ['running', 'restarting', 'paused'].includes(container.state);
+        const managed = container.managed_app ? escapeHtml(container.managed_app) : '';
+        const protectedAttr = container.protected ? 'disabled title="Контейнер защищён"' : '';
+        const actionButtons = allow
+          ? [
+              running
+                ? `<button class="btn" data-container="${escapeHtml(container.name)}" data-app="${managed}" data-act="stop" ${protectedAttr} type="button">Стоп</button>`
+                : `<button class="btn" data-container="${escapeHtml(container.name)}" data-app="${managed}" data-act="start" ${protectedAttr} type="button">Старт</button>`,
+              running
+                ? `<button class="btn" data-container="${escapeHtml(container.name)}" data-app="${managed}" data-act="restart" ${protectedAttr} type="button">Рестарт</button>`
+                : ''
+            ].join('')
+          : '';
         return `
         <tr>
           <td><span class="dot ${escapeHtml(container.state)}"></span>${escapeHtml(container.name)} ${imported}</td>
@@ -582,12 +669,20 @@ input:focus, select:focus { border-color: var(--accent-2); }
           <td>${escapeHtml(container.state)}</td>
           <td>${escapeHtml(container.project || '—')}</td>
           <td>
+            ${actionButtons}
             ${importButton}
             <button class="btn" data-logs="${escapeHtml(container.id)}" data-name="${escapeHtml(container.name)}" type="button">Логи</button>
           </td>
         </tr>`;
       }).join('');
       target.innerHTML = `<table class="table"><thead><tr><th>Имя</th><th>Образ</th><th>Состояние</th><th>Проект</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
+      target.querySelectorAll('[data-act]').forEach((button) => {
+        button.addEventListener('click', () => {
+          const action = button.dataset.act;
+          if (button.dataset.app) controlApp(button.dataset.app, action);
+          else containerAction(button.dataset.container, action);
+        });
+      });
       target.querySelectorAll('[data-import]').forEach((button) => {
         button.addEventListener('click', () => importContainer(button.dataset.import));
       });
@@ -599,6 +694,17 @@ input:focus, select:focus { border-color: var(--accent-2); }
       });
     } catch (error) {
       target.innerHTML = `<div class="empty">${escapeHtml(error.message)}</div>`;
+    }
+  }
+
+  async function containerAction(name, action) {
+    try {
+      const data = await api('/containers/' + encodeURIComponent(name) + '/' + action, { method: 'POST' });
+      const labels = { start: 'Запущен', stop: 'Остановлен', restart: 'Перезапущен' };
+      toast((labels[action] || action) + ': ' + data.container);
+      await loadContainers();
+    } catch (error) {
+      toast(error.message, true);
     }
   }
 
@@ -712,6 +818,20 @@ input:focus, select:focus { border-color: var(--accent-2); }
   $('refresh-apps').addEventListener('click', () => loadApps().catch((error) => toast(error.message, true)));
   $('refresh-containers').addEventListener('click', () => loadContainers());
   $('refresh-events').addEventListener('click', () => loadEvents());
+
+  document.querySelectorAll('[data-pw-toggle]').forEach((button) => {
+    const input = $(button.dataset.pwToggle);
+    if (!input) return;
+    const word = button.dataset.pwWord || 'пароль';
+    button.addEventListener('click', () => {
+      const wasHidden = input.type === 'password';
+      input.type = wasHidden ? 'text' : 'password';
+      const text = (wasHidden ? 'Скрыть ' : 'Показать ') + word;
+      button.setAttribute('aria-pressed', wasHidden ? 'true' : 'false');
+      button.setAttribute('aria-label', text);
+      button.title = text;
+    });
+  });
 
   loadAuthStatus();
 })();

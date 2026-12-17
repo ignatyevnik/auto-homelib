@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -139,3 +140,151 @@ def test_old_update_backups_are_pruned(settings: Settings, tmp_path: Path) -> No
     remaining = sorted(path.name for path in backups.iterdir() if path.is_dir())
     assert len(remaining) == 5
     assert remaining[0].endswith("2")
+
+
+FAKE_CONTAINERS = [
+    {
+        "id": "abc123def456",
+        "name": "homelib-kiwix",
+        "image": "ghcr.io/kiwix/kiwix-tools:latest",
+        "state": "exited",
+        "status": "Exited (0)",
+        "ports": [],
+        "labels": {},
+        "project": None,
+        "service": None,
+        "managed": False,
+    },
+    {
+        "id": "def456abc123",
+        "name": "homelib-nginx",
+        "image": "nginx:alpine",
+        "state": "running",
+        "status": "Up 3 hours",
+        "ports": [],
+        "labels": {},
+        "project": None,
+        "service": None,
+        "managed": False,
+    },
+    {
+        "id": "cafe12345678",
+        "name": "homelab-app-dozzle",
+        "image": "amir20/dozzle:v11.6.0",
+        "state": "running",
+        "status": "Up",
+        "ports": [],
+        "labels": {"homelab.control-plane": "true", "homelab.app-id": "dozzle"},
+        "project": "homelab-app-dozzle",
+        "service": "main",
+        "managed": True,
+    },
+]
+
+
+def test_container_actions_disabled_by_default(client: TestClient) -> None:
+    csrf = setup_admin(client)
+    response = client.post("/api/containers/homelib-kiwix/start", headers={"X-CSRF-Token": csrf})
+    assert response.status_code == 403
+    assert "disabled" in response.json()["detail"]
+
+
+def test_container_action_start_stop_and_protection(settings: Settings) -> None:
+    calls: list[tuple[str, str]] = []
+
+    async def fake_containers() -> list[dict]:
+        return [dict(item) for item in FAKE_CONTAINERS]
+
+    async def fake_action(name: str, action: str) -> None:
+        calls.append((name, action))
+
+    enabled = replace(settings, allow_container_actions=True)
+    with TestClient(create_app(enabled)) as client:
+        csrf = setup_admin(client)
+        client.app.state.docker.containers = fake_containers
+        client.app.state.docker.container_action = fake_action
+
+        listing = client.get("/api/containers").json()
+        assert listing["allow_actions"] is True
+        assert listing["protected"] == ["homelab-socket-proxy", "homelib-nginx"]
+        by_name = {item["name"]: item for item in listing["containers"]}
+        assert by_name["homelib-nginx"]["protected"] is True
+        assert by_name["homelib-kiwix"]["protected"] is False
+        assert by_name["homelab-app-dozzle"]["managed_app"] == "dozzle"
+
+        response = client.post(
+            "/api/containers/homelib-kiwix/start", headers={"X-CSRF-Token": csrf}
+        )
+        assert response.status_code == 200, response.text
+        assert response.json() == {"ok": True, "action": "start", "container": "homelib-kiwix"}
+
+        response = client.post(
+            "/api/containers/homelib-nginx/stop", headers={"X-CSRF-Token": csrf}
+        )
+        assert response.status_code == 400
+        assert "protected" in response.json()["detail"]
+
+        response = client.post(
+            "/api/containers/unknown-container/start", headers={"X-CSRF-Token": csrf}
+        )
+        assert response.status_code == 404
+
+        assert calls == [("homelib-kiwix", "start")]
+
+
+def test_appdata_dirs_are_accessible_for_container_users(settings: Settings, tmp_path: Path) -> None:
+    manager = ApplicationManager(settings)
+    manager.apps_root = tmp_path / "apps"
+    catalog = __import__("json").loads(
+        (ROOT.parent / "catalog" / "apps.json").read_text(encoding="utf-8")
+    )
+    app = next(item for item in catalog["apps"] if item["id"] == "gitea")
+    manager._compose_payload(app)
+    app_dir = manager.apps_root / "gitea"
+    data_dir = app_dir / "data"
+    assert app_dir.is_dir() and data_dir.is_dir()
+    if __import__("os").name != "nt":
+        assert app_dir.stat().st_mode & 0o777 == 0o755
+        assert data_dir.stat().st_mode & 0o777 == 0o777
+
+
+def test_single_service_catalog_supports_game_container_options(
+    settings: Settings, tmp_path: Path
+) -> None:
+    manager = ApplicationManager(settings)
+    manager.apps_root = tmp_path / "apps"
+    volume = tmp_path / "server-data"
+    app = {
+        "id": "aska",
+        "name": "ASKA Dedicated Server",
+        "min_ram_mb": 2048,
+        "disk_gb": 2,
+        "images": [{"ref": "aska-server-wrapper:local", "role": "main"}],
+        "install": {
+            "container_name": "aska-server",
+            "restart": "on-failure",
+            "stop_grace_period": "90s",
+            "cpus": 4.0,
+            "mem_limit_mb": 8192,
+            "cap_add": ["sys_nice"],
+            "env_file": ["/etc/homelab-test.env"],
+            "labels": {"homelab.game": "true"},
+            "devices": ["/dev/ntsync"],
+            "ports": [{"host": 27015, "container": 27015, "protocol": "udp"}],
+            "volumes": [{"source": str(volume), "target": "/home/steam/aska_server"}],
+            "environment": {"BEPINEX_ENABLED": "1"},
+        },
+    }
+    service = manager._compose_payload(app)["services"]["main"]
+    assert service["container_name"] == "aska-server"
+    assert service["restart"] == "on-failure"
+    assert service["stop_grace_period"] == "90s"
+    assert service["mem_limit"] == "8192m"
+    assert service["cap_add"] == ["sys_nice"]
+    assert service["env_file"] == ["/etc/homelab-test.env"]
+    assert service["ports"] == ["27015:27015/udp"]
+    assert service["labels"]["homelab.game"] == "true"
+    assert service["labels"]["homelab.app-id"] == "aska"
+    assert service["devices"] == ["/dev/ntsync"]
+    assert service["environment"]["BEPINEX_ENABLED"] == "1"
+    assert service["volumes"] == [f"{volume}:/home/steam/aska_server"]

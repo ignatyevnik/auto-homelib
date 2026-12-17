@@ -62,6 +62,10 @@ converter/backend/.venv/
 converter/data/
 converter/.env
 
+# ==== ASKA dedicated server ====
+.env.aska
+aska/
+
 # ==== OS/IDE ====
 .DS_Store
 Thumbs.db

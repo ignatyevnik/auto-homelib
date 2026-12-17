@@ -220,7 +220,7 @@ services:
     image: ghcr.io/gchq/cyberchef:latest
     container_name: homelib-cyberchef
     ports:
-      - "8087:80"
+      - "8087:8080"
     networks:
       - homelib-net
     restart: unless-stopped

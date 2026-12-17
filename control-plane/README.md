@@ -24,6 +24,13 @@
 после проверки read-only режима; существующие контейнеры при этом не
 управляются.
 
+Управление контейнерами (start/stop/restart из вкладки «Контейнеры») по умолчанию
+тоже выключено: `CONTROL_PLANE_ALLOW_CONTAINER_ACTIONS=false`. При включении панель
+может запускать и останавливать **любой** контейнер, кроме защищённых
+(`CONTROL_PLANE_PROTECTED_CONTAINERS`, по умолчанию `homelab-socket-proxy,homelib-nginx`).
+Приложения, установленные самой панелью, управляются через каталог — для них
+кнопки во вкладке работают через compose и обновляют состояние в SQLite.
+
 ## Решения по панели
 
 | Параметр | Решение |
@@ -37,6 +44,7 @@
 | Уведомления | внутри панели, без Telegram |
 | Логи | ежедневная ротация, хранение 14 дней |
 | Тяжёлые приложения | только после апгрейда RAM/SSD |
+| Управление контейнерами | выключено по умолчанию (`CONTROL_PLANE_ALLOW_CONTAINER_ACTIONS`) |
 
 ## Быстрый старт после включения сервера
 
@@ -71,6 +79,18 @@ http://192.168.1.38:24/apps/
 sudo cat /var/lib/homelab-control-plane/setup-token
 ```
 
+Сброс пароля (если забыт):
+
+```bash
+sudo bash control-plane/scripts/reset-password.sh            # пользователь admin
+sudo bash control-plane/scripts/reset-password.sh <username> # другой пользователь
+```
+
+Скрипт перезаписывает scrypt-хеш в SQLite, удаляет все сессии и перезапускает
+панель (заодно сбрасывается rate limit входа). Отдельного экрана «сменить
+пароль» в интерфейсе нет. При входе пароль можно показать кнопкой-«глазиком»
+в поле — удобно, чтобы проверить раскладку и опечатки.
+
 Откат:
 
 ```bash
@@ -84,6 +104,11 @@ sudo bash control-plane/scripts/rollback-panel.sh
 - systemd `homelab-control-plane.service`;
 - nginx snippet `nginx/conf.d/control-plane.conf`;
 - SQLite и setup token в `/var/lib/homelab-control-plane`.
+
+Каталоги приложений создаются с правами `0755`, а тома приложений — `0777`:
+контейнеры внутри работают под разными UID (gitea — `git/1000`, paperless — `999`),
+а панель запущена не от root и не может менять владельца. Без этого, например,
+gitea падает с `permission denied` на `/data/gitea/conf/app.ini`.
 
 Core-контейнеры, `homelib.service` и данные приложений не изменяются.
 Nginx пересоздаётся только чтобы подхватить новый `conf.d` mount.
