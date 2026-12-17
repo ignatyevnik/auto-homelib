@@ -18,8 +18,9 @@
 # подключён к сети основного стека homelib-net, чтобы nginx видел
 # penpot-frontend по Docker DNS. Имя сети задаётся в .env.penpot.
 #
-# Admin Console намеренно отключён: в Penpot 2.18 он требует публичный путь
-# /admin-console/ у корня хоста и не запускается при размещении в /design/.
+# Требуется Penpot 2.20.0+: поддержка подпути /design/ появилась во frontend 2.20.
+# Admin Console намеренно отключён: он требует публичный путь /admin-console/
+# у корня хоста и не используется при размещении в /design/.
 # Penpot без него работает (disable-admin-console в официальной документации).
 # ============================================================================
 
@@ -70,7 +71,7 @@ networks:
 
 services:
   penpot-frontend:
-    image: "penpotapp/frontend:${PENPOT_VERSION:-2.18}"
+    image: "penpotapp/frontend:${PENPOT_VERSION:-2.20.0}"
     container_name: homelib-penpot-frontend
     restart: unless-stopped
     volumes:
@@ -86,7 +87,7 @@ services:
     logging: *default-logging
 
   penpot-backend:
-    image: "penpotapp/backend:${PENPOT_VERSION:-2.18}"
+    image: "penpotapp/backend:${PENPOT_VERSION:-2.20.0}"
     container_name: homelib-penpot-backend
     restart: unless-stopped
     volumes:
@@ -108,7 +109,7 @@ services:
     logging: *default-logging
 
   penpot-exporter:
-    image: "penpotapp/exporter:${PENPOT_VERSION:-2.18}"
+    image: "penpotapp/exporter:${PENPOT_VERSION:-2.20.0}"
     container_name: homelib-penpot-exporter
     restart: unless-stopped
     depends_on:
