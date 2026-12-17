@@ -41,8 +41,6 @@ x-flags: &penpot-flags
   PENPOT_FLAGS: >-
     disable-email-verification
     disable-secure-session-cookies
-    disable-google-fonts-provider
-    enable-air-gapped-conf
     disable-admin-console
     enable-prepl-server
     enable-log-emails
@@ -76,6 +74,9 @@ services:
     restart: unless-stopped
     volumes:
       - /mnt/hdd2/docker/penpot/assets:/opt/data/assets
+      # Google Fonts через Bunny Fonts и шаблоны/библиотеки через GitHub.
+      # /design/ внутри файла должно совпадать с путём PENPOT_PUBLIC_URI.
+      - ./penpot/nginx/external-locations.conf:/etc/nginx/overrides/location.d/external-locations.conf:ro
     depends_on:
       - penpot-backend
       - penpot-exporter

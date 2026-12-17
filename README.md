@@ -679,7 +679,8 @@ make penpot-up
 - данные: `/mnt/hdd2/docker/penpot` (`postgres/`, `assets/`);
 - `assets/` должен принадлежать UID 1001 (пользователь `penpot` внутри образов). Если импорт `.penpot` или загрузка файлов падает с `AccessDeniedException: /opt/data/assets/...`, выполните `sudo chown -R 1001:1001 /mnt/hdd2/docker/penpot/assets`;
 - вход: собственный аккаунт Penpot. Первый пользователь регистрируется сам; после создания аккаунтов добавьте в `PENPOT_FLAGS` флаг `disable-registration`, чтобы закрыть регистрацию;
-- SMTP не нужен (`disable-email-verification`, письма и токены приглашений пишутся в логи), офлайн-режим включён (`enable-air-gapped-conf`): без шаблонов/библиотек GitHub и Google Fonts;
+- SMTP не нужен (`disable-email-verification`, письма и токены приглашений пишутся в логи);
+- каталог Google Fonts и раздел **Libraries & templates** включены: шрифты отдаются через зеркало Bunny Fonts, шаблоны/библиотеки — с GitHub (`raw.githubusercontent.com`). Серверу нужен доступ в интернет к `fonts.bunny.net` и `raw.githubusercontent.com`, клиентам — только к Penpot. Для полностью офлайн-режима верните в `PENPOT_FLAGS` флаги `enable-air-gapped-conf` и `disable-google-fonts-provider` (останется только встроенный Source Sans Pro, раздел шаблонов скроется);
 - стек: 5 контейнеров (`frontend`, `backend`, `exporter`, PostgreSQL, Valkey), ориентировочно 1,5–3 ГБ RAM;
 - версия Penpot 2.20.0+ (поддержка подпути `/design/` появилась во frontend 2.20);
 - Admin Console отключён (`disable-admin-console`): он требует путь `/admin-console/` у корня хоста. Если он нужен, Penpot придётся вынести на отдельный домен/порт с корнем `/`;
