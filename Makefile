@@ -146,7 +146,7 @@ photos-logs:
 penpot-up:
 	@test -f .env.penpot || (echo "Нет .env.penpot. Сначала: cp .env.penpot.example .env.penpot && nano .env.penpot"; exit 1)
 	@mkdir -p /mnt/hdd2/docker/penpot/postgres /mnt/hdd2/docker/penpot/assets
-	@$(PENPOT_COMPOSE) up -d
+	@$(PENPOT_COMPOSE) up -d --remove-orphans
 	@docker exec homelib-nginx nginx -s reload 2>/dev/null || true
 	@echo "Penpot запущен: http://IP:24/design/ (адрес — PENPOT_PUBLIC_URI в .env.penpot)"
 
