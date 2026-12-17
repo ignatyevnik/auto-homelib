@@ -678,7 +678,8 @@ make penpot-up
 - данные: `/mnt/hdd2/docker/penpot` (`postgres/`, `assets/`);
 - вход: собственный аккаунт Penpot. Первый пользователь регистрируется сам; после создания аккаунтов добавьте в `PENPOT_FLAGS` флаг `disable-registration`, чтобы закрыть регистрацию;
 - SMTP не нужен (`disable-email-verification`, письма и токены приглашений пишутся в логи), офлайн-режим включён (`enable-air-gapped-conf`): без шаблонов/библиотек GitHub и Google Fonts;
-- стек: 6 контейнеров (`frontend`, `backend`, `exporter`, `admin-console`, PostgreSQL, Valkey), ориентировочно 1,5–3 ГБ RAM;
+- стек: 5 контейнеров (`frontend`, `backend`, `exporter`, PostgreSQL, Valkey), ориентировочно 1,5–3 ГБ RAM;
+- Admin Console отключён (`disable-admin-console`): в Penpot 2.18 он требует путь `/admin-console/` у корня хоста и не работает при размещении в `/design/`. Если он нужен, Penpot придётся вынести на отдельный домен/порт с корнем `/`;
 - `penpot-frontend` подключён к сети основного стека (`HOMELIB_NETWORK`, по умолчанию `auto-homelib_homelib-net`). Если каталог на сервере назван иначе, укажите фактическое имя сети в `.env.penpot`.
 
 Первый старт занимает пару минут (миграции БД). Логи: `make penpot-logs`.

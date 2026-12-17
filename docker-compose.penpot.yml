@@ -17,6 +17,10 @@
 # Контейнеры общаются по собственной сети penpot, а frontend дополнительно
 # подключён к сети основного стека homelib-net, чтобы nginx видел
 # penpot-frontend по Docker DNS. Имя сети задаётся в .env.penpot.
+#
+# Admin Console намеренно отключён: в Penpot 2.18 он требует публичный путь
+# /admin-console/ у корня хоста и не запускается при размещении в /design/.
+# Penpot без него работает (disable-admin-console в официальной документации).
 # ============================================================================
 
 name: homelab-penpot
@@ -38,6 +42,7 @@ x-flags: &penpot-flags
     disable-secure-session-cookies
     disable-google-fonts-provider
     enable-air-gapped-conf
+    disable-admin-console
     enable-prepl-server
     enable-log-emails
     enable-log-invitation-tokens
@@ -72,15 +77,12 @@ services:
       - /mnt/hdd2/docker/penpot/assets:/opt/data/assets
     depends_on:
       - penpot-backend
-      - penpot-admin-console
       - penpot-exporter
     networks:
       - penpot
       - homelib-net
     environment:
       <<: [*penpot-flags, *penpot-http-body-size, *penpot-public-uri]
-      # Не менять: внутренний адрес admin-console в сети penpot.
-      PENPOT_ADMIN_CONSOLE_URI: http://penpot-admin-console:3000
     logging: *default-logging
 
   penpot-backend:
@@ -98,26 +100,11 @@ services:
       - penpot
     environment:
       <<: [*penpot-flags, *penpot-public-uri, *penpot-http-body-size, *penpot-secret-key, *penpot-database]
-      PENPOT_ADMIN_CONSOLE_URI: http://penpot-admin-console:3000
       PENPOT_REDIS_URI: redis://penpot-valkey/0
       # Файлы пользователей (ассеты) — на HDD2, без S3/облака.
       PENPOT_OBJECTS_STORAGE_BACKEND: fs
       PENPOT_OBJECTS_STORAGE_FS_DIRECTORY: /opt/data/assets
       PENPOT_TELEMETRY_ENABLED: "false"
-    logging: *default-logging
-
-  penpot-admin-console:
-    image: "penpotapp/admin-console:${PENPOT_VERSION:-2.18}"
-    container_name: homelib-penpot-admin
-    restart: unless-stopped
-    depends_on:
-      penpot-postgres:
-        condition: service_healthy
-    networks:
-      - penpot
-    environment:
-      <<: [*penpot-public-uri, *penpot-secret-key, *penpot-database]
-      PENPOT_INTERNAL_URI: http://penpot-frontend:8080
     logging: *default-logging
 
   penpot-exporter:
