@@ -661,13 +661,15 @@ cp .env.penpot.example .env.penpot
 nano .env.penpot    # PENPOT_PUBLIC_URI, PENPOT_SECRET_KEY, пароль БД
 
 sudo mkdir -p /mnt/hdd2/docker/penpot/postgres /mnt/hdd2/docker/penpot/assets
-sudo chown -R 1000:1000 /mnt/hdd2/docker/penpot
+sudo chown 1000:1000 /mnt/hdd2/docker/penpot
+sudo chown -R 1001:1001 /mnt/hdd2/docker/penpot/assets
 
 make penpot-up
 ```
 
 - доступ: `http://IP:24/design/` (через nginx основного стека, подпуть `/design/`);
 - данные: `/mnt/hdd2/docker/penpot` (`postgres/`, `assets/`);
+- `assets/` должен принадлежать UID 1001 (пользователь `penpot` внутри образов). Если импорт `.penpot` или загрузка файлов падает с `AccessDeniedException: /opt/data/assets/...`, выполните `sudo chown -R 1001:1001 /mnt/hdd2/docker/penpot/assets`;
 - вход: собственный аккаунт Penpot. Первый пользователь регистрируется сам; после создания аккаунтов добавьте в `PENPOT_FLAGS` флаг `disable-registration`, чтобы закрыть регистрацию;
 - SMTP не нужен (`disable-email-verification`, письма и токены приглашений пишутся в логи), офлайн-режим включён (`enable-air-gapped-conf`): без шаблонов/библиотек GitHub и Google Fonts;
 - стек: 5 контейнеров (`frontend`, `backend`, `exporter`, PostgreSQL, Valkey), ориентировочно 1,5–3 ГБ RAM;

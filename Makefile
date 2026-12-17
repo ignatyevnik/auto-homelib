@@ -146,6 +146,10 @@ photos-logs:
 penpot-up:
 	@test -f .env.penpot || (echo "Нет .env.penpot. Сначала: cp .env.penpot.example .env.penpot && nano .env.penpot"; exit 1)
 	@mkdir -p /mnt/hdd2/docker/penpot/postgres /mnt/hdd2/docker/penpot/assets
+	@if [ "$$(stat -c '%u' /mnt/hdd2/docker/penpot/assets 2>/dev/null)" != "1001" ]; then \
+		echo "Внимание: /mnt/hdd2/docker/penpot/assets должен принадлежать UID 1001 (penpot), иначе импорт и загрузка файлов падают с AccessDenied."; \
+		echo "Выполните: sudo chown -R 1001:1001 /mnt/hdd2/docker/penpot/assets"; \
+	fi
 	@$(PENPOT_COMPOSE) up -d --remove-orphans
 	@docker exec homelib-nginx nginx -s reload 2>/dev/null || true
 	@echo "Penpot запущен: http://IP:24/design/ (адрес — PENPOT_PUBLIC_URI в .env.penpot)"
