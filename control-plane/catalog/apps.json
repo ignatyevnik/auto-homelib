@@ -32,7 +32,10 @@
             "read_only": true
           }
         ],
-        "cpus": 0.5
+        "cpus": 0.5,
+        "labels": {
+          "homelab.keep-running": "true"
+        }
       }
     },
     {
@@ -502,7 +505,7 @@
         "restart": "on-failure",
         "stop_grace_period": "90s",
         "cpus": 4.0,
-        "mem_limit_mb": 8192,
+        "mem_limit_mb": 12288,
         "labels": {
           "homelab.game": "true"
         },
@@ -523,15 +526,15 @@
         ],
         "volumes": [
           {
-            "source": "/mnt/hdd2/docker/aska/server",
+            "source": "/opt/aska/server",
             "target": "/home/steam/aska_server"
           },
           {
-            "source": "/mnt/hdd2/docker/aska/saves",
+            "source": "/opt/aska/saves",
             "target": "/aska-saves"
           },
           {
-            "source": "/mnt/hdd2/docker/aska/bepinex-wrapper",
+            "source": "/opt/aska/bepinex-wrapper",
             "target": "/aska-bepinex"
           }
         ],
@@ -624,6 +627,192 @@
         "env_file": [
           "/mnt/hdd2/docker/valheim/.env"
         ]
+      }
+    },
+    {
+      "id": "prometheus",
+      "name": "Prometheus + Grafana",
+      "category": "monitoring",
+      "description": "Метрики хоста и контейнеров: Prometheus, Grafana, node_exporter, cAdvisor",
+      "icon": "📈",
+      "min_ram_mb": 1024,
+      "disk_gb": 5,
+      "requires_upgrade": false,
+      "images": [
+        {
+          "ref": "prom/prometheus:v2.55.1",
+          "role": "main"
+        },
+        {
+          "ref": "grafana/grafana:11.6.0",
+          "role": "grafana"
+        },
+        {
+          "ref": "prom/node-exporter:v1.9.1",
+          "role": "node-exporter"
+        },
+        {
+          "ref": "gcr.io/cadvisor/cadvisor:v0.49.1",
+          "role": "cadvisor"
+        }
+      ],
+      "install": {
+        "secrets": [
+          "GRAFANA_ADMIN_PASSWORD"
+        ],
+        "services": {
+          "prometheus": {
+            "image": "prom/prometheus:v2.55.1",
+            "container_name": "homelab-app-prometheus-prometheus",
+            "ports": [
+              {
+                "host": 9090,
+                "container": 9090
+              }
+            ],
+            "volumes": [
+              {
+                "source": "prometheus-data",
+                "target": "/prometheus"
+              },
+              {
+                "source": "/opt/homelab-control-plane/catalog/monitoring/prometheus/prometheus.yml",
+                "target": "/etc/prometheus/prometheus.yml",
+                "read_only": true
+              },
+              {
+                "source": "/opt/homelab-control-plane/catalog/monitoring/prometheus/alerts.yml",
+                "target": "/etc/prometheus/alerts.yml",
+                "read_only": true
+              }
+            ],
+            "command": [
+              "--config.file=/etc/prometheus/prometheus.yml",
+              "--storage.tsdb.path=/prometheus",
+              "--storage.tsdb.retention.time=15d"
+            ],
+            "mem_limit_mb": 512,
+            "cpus": 0.5
+          },
+          "grafana": {
+            "image": "grafana/grafana:11.6.0",
+            "container_name": "homelab-app-prometheus-grafana",
+            "ports": [
+              {
+                "host": 3000,
+                "container": 3000
+              }
+            ],
+            "volumes": [
+              {
+                "source": "grafana-data",
+                "target": "/var/lib/grafana"
+              },
+              {
+                "source": "/opt/homelab-control-plane/catalog/monitoring/grafana/provisioning/datasources",
+                "target": "/etc/grafana/provisioning/datasources",
+                "read_only": true
+              },
+              {
+                "source": "/opt/homelab-control-plane/catalog/monitoring/grafana/provisioning/dashboards",
+                "target": "/etc/grafana/provisioning/dashboards",
+                "read_only": true
+              }
+            ],
+            "environment": {
+              "GF_SECURITY_ADMIN_USER": "admin",
+              "GF_SECURITY_ADMIN_PASSWORD": "__GRAFANA_ADMIN_PASSWORD__",
+              "GF_USERS_ALLOW_SIGN_UP": "false",
+              "GF_AUTH_ANONYMOUS_ENABLED": "false"
+            },
+            "depends_on": {
+              "prometheus": {
+                "condition": "service_started"
+              }
+            },
+            "mem_limit_mb": 256,
+            "cpus": 0.5
+          },
+          "node_exporter": {
+            "image": "prom/node-exporter:v1.9.1",
+            "container_name": "homelab-app-prometheus-node-exporter",
+            "ports": [
+              {
+                "host": 9100,
+                "container": 9100
+              }
+            ],
+            "volumes": [
+              {
+                "source": "/proc",
+                "target": "/host/proc",
+                "read_only": true
+              },
+              {
+                "source": "/sys",
+                "target": "/host/sys",
+                "read_only": true
+              },
+              {
+                "source": "/",
+                "target": "/rootfs",
+                "read_only": true
+              }
+            ],
+            "command": [
+              "--path.procfs=/host/proc",
+              "--path.sysfs=/host/sys",
+              "--path.rootfs=/rootfs"
+            ],
+            "labels": {
+              "homelab.keep-running": "true"
+            },
+            "mem_limit_mb": 128,
+            "cpus": 0.25
+          },
+          "cadvisor": {
+            "image": "gcr.io/cadvisor/cadvisor:v0.49.1",
+            "container_name": "homelab-app-prometheus-cadvisor",
+            "ports": [
+              {
+                "host": 8080,
+                "container": 8080
+              }
+            ],
+            "volumes": [
+              {
+                "source": "/",
+                "target": "/rootfs",
+                "read_only": true
+              },
+              {
+                "source": "/var/run",
+                "target": "/var/run",
+                "read_only": true
+              },
+              {
+                "source": "/sys",
+                "target": "/sys",
+                "read_only": true
+              },
+              {
+                "source": "/var/lib/docker",
+                "target": "/var/lib/docker",
+                "read_only": true
+              },
+              {
+                "source": "/dev/disk",
+                "target": "/dev/disk",
+                "read_only": true
+              }
+            ],
+            "cap_add": [
+              "SYS_PTRACE"
+            ],
+            "mem_limit_mb": 256,
+            "cpus": 0.25
+          }
+        }
       }
     }
   ]

@@ -80,7 +80,7 @@ if [[ "$DRY_RUN" -eq 0 ]]; then
         mkdir -p "$INSTALL_DIR/backend"
         cp -a "$CONTROL_DIR/backend/." "$INSTALL_DIR/backend/"
     fi
-    cp -a "$CONTROL_DIR/catalog/apps.json" "$INSTALL_DIR/catalog/apps.json"
+    cp -a "$CONTROL_DIR/catalog/." "$INSTALL_DIR/catalog/"
 fi
 
 if [[ -x "$INSTALL_DIR/backend/.venv/bin/python" ]] && \

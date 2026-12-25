@@ -1,0 +1,41 @@
+groups:
+  - name: homelab-host
+    interval: 30s
+    rules:
+      - alert: HomeLabTargetDown
+        expr: up == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "HomeLab target {{ $labels.instance }} is down"
+          description: "Prometheus cannot scrape {{ $labels.job }} at {{ $labels.instance }} for 2 minutes."
+
+      - alert: HomeLabHighCPU
+        expr: 100 - (avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 90
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High CPU on {{ $labels.instance }}"
+          description: "CPU usage is above 90% for 10 minutes."
+
+      - alert: HomeLabHighMemory
+        expr: 100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) > 90
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High memory on {{ $labels.instance }}"
+          description: "Available memory is below 10% for 10 minutes."
+
+      - alert: HomeLabDiskLow
+        expr: |
+          100 * node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs|proc|sysfs|devtmpfs|autofs|nsfs|bpf|pstore|debugfs|tracefs|securityfs|configfs|fusectl|hugetlbfs|mqueue|devpts"}
+          / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs|proc|sysfs|devtmpfs|autofs|nsfs|bpf|pstore|debugfs|tracefs|securityfs|configfs|fusectl|hugetlbfs|mqueue|devpts"} < 10
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Low disk space on {{ $labels.instance }}"
+          description: "Filesystem {{ $labels.mountpoint }} has less than 10% free space."

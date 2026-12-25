@@ -7,10 +7,10 @@
 
 Сейчас подготовлены:
 
-- **образы**: каталог 10 приложений, 14 образов, OCI prefetch/load/verify;
+- **образы**: каталог 13 приложений, включая Prometheus + Grafana, OCI prefetch/load/verify;
 - **backend**: FastAPI + SQLite + авторизация + read-only Docker;
 - **frontend**: страница `/apps/` — setup/login, каталог, поиск, контейнеры, события;
-- **установка**: 10 приложений каталога, включая multi-service Paperless-ngx и MinIO;
+- **установка**: 13 приложений каталога, включая multi-service Paperless-ngx, MinIO и Prometheus + Grafana;
 - **обновления**: проверка digest, ручное применение с backup/rollback;
 - **импорт**: существующие контейнеры можно пометить в панели как imported (read-only);
 - **логи**: SSE-просмотр логов контейнера с fallback на последние 200 строк;
@@ -120,7 +120,7 @@ Nginx пересоздаётся только чтобы подхватить н
 
 ## Каталог
 
-[`catalog/apps.json`](catalog/apps.json) — 10 приложений:
+[`catalog/apps.json`](catalog/apps.json) — 13 приложений:
 
 - Dozzle;
 - Uptime Kuma;
@@ -131,7 +131,12 @@ Nginx пересоздаётся только чтобы подхватить н
 - Linkding;
 - FreshRSS;
 - IT-Tools;
-- MinIO.
+- MinIO;
+- ASKA Dedicated Server;
+- Valheim Dedicated Server;
+- Prometheus + Grafana (метрики хоста и контейнеров).
+
+Для стека мониторинга конфиги и инструкция лежат в [`catalog/monitoring/`](catalog/monitoring/README.md).
 
 Поля `min_ram_mb`, `disk_gb`, `requires_upgrade` будут использоваться панелью
 для блокировки установки на текущих 16 ГБ.
