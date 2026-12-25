@@ -25,6 +25,7 @@ Watcher `homelab-game-mode.service` раз в 5 секунд смотрит `doc
 | `homelib-nginx` | дашборд на `:24` |
 | `homelab-socket-proxy` | Docker API для панели `/apps/` |
 | контейнеры с label `homelab.keep-running=true` | на случай «оставить мониторинг» |
+| `homelib-glances` | system monitoring остаётся доступен на `:61208`; быстрый обзор нагрузки во время игры |
 
 Игровой контейнер определяется по label `homelab.game=true` (так помечены ASKA и
 Valheim в их compose) или по имени из `GAME_MODE_SERVERS` (`aska-server valheim-server`).

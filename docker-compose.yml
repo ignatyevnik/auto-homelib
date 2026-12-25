@@ -143,6 +143,9 @@ services:
       - GLANCES_OPT=-w  # Web mode / Веб-режим
     ports:
       - "61208:61208"
+    labels:
+      # Game mode keeps this container running for quick load/RAM monitoring.
+      homelab.keep-running: "true"
     networks:
       - homelib-net
     restart: unless-stopped

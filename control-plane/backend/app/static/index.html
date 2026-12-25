@@ -380,6 +380,9 @@ input:focus, select:focus { border-color: var(--accent-2); }
   let authenticated = false;
   let currentTab = 'catalog';
   let toastTimer = null;
+  let containersRefreshInFlight = false;
+  let containersLastSignature = '';
+  const CONTAINERS_REFRESH_MS = 10000;
 
   const $ = (id) => document.getElementById(id);
   const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({
@@ -428,6 +431,7 @@ input:focus, select:focus { border-color: var(--accent-2); }
     $('setup-form').hidden = !setup;
     $('login-form').hidden = setup;
     $('auth-notice').hidden = true;
+    containersLastSignature = '';
   }
 
   function showApp() {
@@ -625,10 +629,17 @@ input:focus, select:focus { border-color: var(--accent-2); }
     }
   }
 
-  async function loadContainers() {
+  async function loadContainers(options = {}) {
+    if (containersRefreshInFlight) return;
+    containersRefreshInFlight = true;
     const target = $('containers-list');
+    const silent = !!options.silent;
     try {
       const data = await api('/containers');
+      const signature = JSON.stringify(data);
+      if (!options.force && signature === containersLastSignature) {
+        return;
+      }
       const allow = !!data.allow_actions;
       const hint = $('containers-hint');
       if (hint) {
@@ -636,8 +647,11 @@ input:focus, select:focus { border-color: var(--accent-2); }
         hint.textContent = allow
           ? 'Можно запускать, останавливать и перезапускать контейнеры.'
             + (protectedList ? ' Защищены: ' + protectedList + '.' : '')
-          : 'Только просмотр: управление контейнерами выключено в настройках панели.';
+            + ' Автообновление: каждые ' + (CONTAINERS_REFRESH_MS / 1000) + ' с.'
+          : 'Только просмотр: управление контейнерами выключено в настройках панели.'
+            + ' Автообновление: каждые ' + (CONTAINERS_REFRESH_MS / 1000) + ' с.';
       }
+      containersLastSignature = signature;
       if (!data.containers.length) {
         target.innerHTML = '<div class="empty">Контейнеры не найдены</div>';
         return;
@@ -693,7 +707,11 @@ input:focus, select:focus { border-color: var(--accent-2); }
         button.addEventListener('click', () => showLogs(button.dataset.logs, button.dataset.name));
       });
     } catch (error) {
-      target.innerHTML = `<div class="empty">${escapeHtml(error.message)}</div>`;
+      if (!silent || !containersLastSignature) {
+        target.innerHTML = `<div class="empty">${escapeHtml(error.message)}</div>`;
+      }
+    } finally {
+      containersRefreshInFlight = false;
     }
   }
 
@@ -816,8 +834,19 @@ input:focus, select:focus { border-color: var(--accent-2); }
   });
   $('category').addEventListener('change', () => loadApps().catch((error) => toast(error.message, true)));
   $('refresh-apps').addEventListener('click', () => loadApps().catch((error) => toast(error.message, true)));
-  $('refresh-containers').addEventListener('click', () => loadContainers());
+  $('refresh-containers').addEventListener('click', () => loadContainers({ force: true }));
   $('refresh-events').addEventListener('click', () => loadEvents());
+
+  setInterval(() => {
+    if (!authenticated || currentTab !== 'containers' || document.visibilityState !== 'visible') return;
+    loadContainers({ silent: true });
+  }, CONTAINERS_REFRESH_MS);
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && authenticated && currentTab === 'containers') {
+      loadContainers({ silent: true });
+    }
+  });
 
   document.querySelectorAll('[data-pw-toggle]').forEach((button) => {
     const input = $(button.dataset.pwToggle);
