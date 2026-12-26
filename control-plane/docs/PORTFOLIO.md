@@ -145,7 +145,7 @@ managed apps
 - предзагрузка OCI-образов на HDD2 без Docker;
 - install/start/stop/restart managed-приложений;
 - autostart только включённых приложений;
-- Paperless-ngx (5 сервисов) и MinIO;
+- Paperless-ngx (5 сервисов);
 - проверка обновлений;
 - ручное обновление с backup/rollback;
 - импорт существующих контейнеров;

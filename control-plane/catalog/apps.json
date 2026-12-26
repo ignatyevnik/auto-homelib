@@ -443,60 +443,6 @@
       }
     },
     {
-      "id": "minio",
-      "name": "MinIO",
-      "category": "storage",
-      "description": "S3-совместимое хранилище для бэкапов",
-      "icon": "🪣",
-      "min_ram_mb": 512,
-      "disk_gb": 10,
-      "requires_upgrade": true,
-      "images": [
-        {
-          "ref": "quay.io/minio/minio:latest",
-          "role": "main"
-        }
-      ],
-      "install": {
-        "secrets": [
-          "MINIO_ROOT_PASSWORD"
-        ],
-        "services": {
-          "main": {
-            "image": "quay.io/minio/minio:latest",
-            "container_name": "homelab-app-minio",
-            "ports": [
-              {
-                "host": 9000,
-                "container": 9000
-              },
-              {
-                "host": 9001,
-                "container": 9001
-              }
-            ],
-            "volumes": [
-              {
-                "source": "data",
-                "target": "/data"
-              }
-            ],
-            "environment": {
-              "MINIO_ROOT_USER": "homelab",
-              "MINIO_ROOT_PASSWORD": "__MINIO_ROOT_PASSWORD__"
-            },
-            "command": [
-              "server",
-              "/data",
-              "--console-address",
-              ":9001"
-            ],
-            "mem_limit_mb": 512
-          }
-        }
-      }
-    },
-    {
       "id": "aska",
       "name": "ASKA Dedicated Server",
       "category": "games",

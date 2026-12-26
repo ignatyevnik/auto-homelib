@@ -7,10 +7,10 @@
 
 Сейчас подготовлены:
 
-- **образы**: каталог 13 приложений, включая Prometheus + Grafana, OCI prefetch/load/verify;
+- **образы**: каталог 12 приложений, включая Prometheus + Grafana, OCI prefetch/load/verify;
 - **backend**: FastAPI + SQLite + авторизация + read-only Docker;
 - **frontend**: страница `/apps/` — setup/login, каталог, поиск, контейнеры, события;
-- **установка**: 13 приложений каталога, включая multi-service Paperless-ngx, MinIO и Prometheus + Grafana;
+- **установка**: 12 приложений каталога, включая multi-service Paperless-ngx и Prometheus + Grafana;
 - **обновления**: проверка digest, ручное применение с backup/rollback;
 - **импорт**: существующие контейнеры можно пометить в панели как imported (read-only);
 - **логи**: SSE-просмотр логов контейнера с fallback на последние 200 строк;
@@ -18,7 +18,7 @@
 - **deployment**: socket-proxy, systemd, nginx snippet, install/rollback;
 - **документация**: архитектура, API, безопасность.
 
-Сама установка Paperless-ngx/MinIO, проверка обновлений и импорт existing — следующий этап.
+Сама установка Paperless-ngx, проверка обновлений и импорт existing — следующий этап.
 
 `CONTROL_PLANE_ALLOW_INSTALL=false` по умолчанию. Установка включается вручную
 после проверки read-only режима; существующие контейнеры при этом не
@@ -120,7 +120,7 @@ Nginx пересоздаётся только чтобы подхватить н
 
 ## Каталог
 
-[`catalog/apps.json`](catalog/apps.json) — 13 приложений:
+[`catalog/apps.json`](catalog/apps.json) — 12 приложений:
 
 - Dozzle;
 - Uptime Kuma;
@@ -131,7 +131,6 @@ Nginx пересоздаётся только чтобы подхватить н
 - Linkding;
 - FreshRSS;
 - IT-Tools;
-- MinIO;
 - ASKA Dedicated Server;
 - Valheim Dedicated Server;
 - Prometheus + Grafana (метрики хоста и контейнеров).
