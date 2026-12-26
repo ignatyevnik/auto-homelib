@@ -195,7 +195,7 @@ input:focus, select:focus { border-color: var(--accent-2); }
 .card-icon { font-size: 1.25rem; }
 .card-desc { min-height: 38px; margin: 8px 0; color: var(--muted); font-size: 0.76rem; }
 .meta { color: var(--muted); font-size: 0.68rem; }
-#containers-hint { font-size: 0.9rem; line-height: 1.4; }
+#containers-hint { text-align: center; }
 .state {
   color: var(--muted);
   font-size: 0.62rem;
@@ -380,9 +380,9 @@ input:focus, select:focus { border-color: var(--accent-2); }
   </main>
 
   <main id="tab-containers" hidden>
+    <div id="containers-hint" class="storage-info">Только просмотр.</div>
     <div class="toolbar">
       <button id="refresh-containers" class="btn" type="button">Обновить</button>
-      <span id="containers-hint" class="meta">Только просмотр.</span>
     </div>
     <div id="containers-list"></div>
   </main>
