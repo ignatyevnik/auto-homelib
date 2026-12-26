@@ -1,0 +1,12 @@
+[Unit]
+Description=Periodically import books into Calibre
+Documentation=file:///opt/homelab/calibre-autoadd.py
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+Persistent=true
+Unit=calibre-autoadd.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,12 @@
+[Unit]
+Description=Import books dropped into Calibre autoadd folder
+Documentation=file:///opt/homelab/calibre-autoadd.py
+After=docker.service local-fs.target
+Requires=docker.service
+RequiresMountsFor=/mnt/hdd1
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/homelab/calibre-autoadd.py
+Nice=10
+TimeoutStartSec=30min

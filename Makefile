@@ -17,7 +17,8 @@ ASKA_COMPOSE   = $(COMPOSE) --env-file .env.aska -f docker-compose.aska.yml
 .PHONY: help install start stop restart logs status fix-perms test-network \
         maps-doctor maps-status pmtiles-info hardware-api boot-enable photos-up photos-down photos-logs \
         penpot-up penpot-down penpot-logs penpot-status \
-        aska-up aska-down aska-logs aska-status game-mode game-on game-off game-status clean
+        aska-up aska-down aska-logs aska-status game-mode game-on game-off game-status \
+        calibre-autoadd clean
 
 help:
 	@echo "HomeLab — команды управления"
@@ -50,6 +51,7 @@ help:
 	@echo "  make game-on       принудительно остановить лишние контейнеры"
 	@echo "  make game-off      вернуть контейнеры и снять ручной режим"
 	@echo "  make game-status   что сейчас с игровым режимом"
+	@echo "  make calibre-autoadd  установить автоимпорт книг (systemd timer, каждые 5 минут)"
 	@echo "  make clean         очистить неиспользуемые образы Docker"
 	@echo ""
 	@echo "Примеры:"
@@ -207,6 +209,17 @@ game-off:
 
 game-status:
 	@sudo bash scripts/game-mode.sh status
+
+calibre-autoadd:
+	@echo "== Calibre autoadd: timer =="
+	@sudo install -d -m 755 /opt/homelab
+	@sudo install -m 755 scripts/calibre-autoadd.py /opt/homelab/calibre-autoadd.py
+	@sudo install -m 644 scripts/calibre-autoadd.service /etc/systemd/system/calibre-autoadd.service
+	@sudo install -m 644 scripts/calibre-autoadd.timer /etc/systemd/system/calibre-autoadd.timer
+	@sudo systemctl daemon-reload
+	@sudo systemctl enable --now calibre-autoadd.timer
+	@sudo systemctl start calibre-autoadd.service
+	@sudo systemctl status --no-pager calibre-autoadd.timer | head -12
 
 clean:
 	@echo "== Очистка Docker =="

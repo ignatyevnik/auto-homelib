@@ -3,7 +3,7 @@
 **Автономная домашняя платформа: библиотека, оффлайн-карты, фото, музыка, заметки, файлы, мониторинг и Control Plane для управления контейнерами.**
 Работает в локальной сети без облака. Core-стек разворачивается через Docker Compose; Control Plane ставится отдельно и не меняет существующие сервисы.
 
-[Лицензия: MIT](LICENSE) · [Control Plane](control-plane/README.md) · [Карты](MAPS.md) · [Фотографии](PHOTOS.md) · [Penpot](#дизайн-penpot-опционально) · [ASKA](ASKA.md) · [Портфолио](control-plane/docs/PORTFOLIO.md)
+[Лицензия: MIT](LICENSE) · [Control Plane](control-plane/README.md) · [Карты](MAPS.md) · [Calibre](CALIBRE.md) · [Фотографии](PHOTOS.md) · [Penpot](#дизайн-penpot-опционально) · [ASKA](ASKA.md) · [Портфолио](control-plane/docs/PORTFOLIO.md)
 
 > **English:** A self-hosted, offline-first home lab with books, Wikipedia, maps, music, photos, notes, file manager, monitoring and a custom Control Plane for Docker applications. Docker Compose based; designed for a LAN-only home server.
 
