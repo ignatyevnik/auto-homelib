@@ -341,7 +341,8 @@
           "TZ": "Europe/Moscow",
           "JELLYFIN_PublishedServerUrl": "http://192.168.1.38:8097"
         },
-        "cpus": 1.0
+        "cpus": 1.0,
+        "gpus": "all"
       }
     },
     {

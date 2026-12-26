@@ -197,6 +197,8 @@ class ApplicationManager:
             service["devices"] = spec["devices"]
         if spec.get("cap_add"):
             service["cap_add"] = spec["cap_add"]
+        if spec.get("gpus"):
+            service["gpus"] = spec["gpus"]
         if spec.get("env_file"):
             env_files = spec["env_file"]
             if isinstance(env_files, str):
@@ -244,7 +246,7 @@ class ApplicationManager:
                         "volumes", "ports", "environment", "command",
                         "healthcheck", "cpus", "labels", "devices",
                         "container_name", "restart", "stop_grace_period",
-                        "mem_limit_mb", "cap_add", "env_file",
+                        "mem_limit_mb", "cap_add", "gpus", "env_file",
                     )
                     if install.get(key) is not None
                 }
