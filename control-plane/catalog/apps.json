@@ -791,7 +791,7 @@
         "ports": [
           {
             "host": 9925,
-            "container": 9925
+            "container": 9000
           }
         ],
         "volumes": [
@@ -830,7 +830,7 @@
         "ports": [
           {
             "host": 9283,
-            "container": 9283
+            "container": 80
           }
         ],
         "volumes": [
