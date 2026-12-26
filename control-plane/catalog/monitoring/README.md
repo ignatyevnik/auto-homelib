@@ -4,10 +4,10 @@
 
 | Сервис | Порт | Назначение |
 |---|---:|---|
-| Prometheus | `9090` | Сбор метрик, PromQL, правила алертов |
-| Grafana | `3000` | Дашборды и графики |
+| Prometheus | `9091` | Сбор метрик, PromQL, правила алертов |
+| Grafana | `3002` | Дашборды и графики |
 | node_exporter | `9100` | CPU, RAM, диски, сеть хоста |
-| cAdvisor | `8080` | Метрики контейнеров |
+| cAdvisor | `8092` | Метрики контейнеров |
 
 ## Установка
 
@@ -24,10 +24,10 @@ gcr.io/cadvisor/cadvisor:v0.49.1
 3. Откройте:
 
 ```text
-http://192.168.1.38:9090/          Prometheus
-http://192.168.1.38:3000/          Grafana
+http://192.168.1.38:9091/          Prometheus
+http://192.168.1.38:3002/          Grafana
 http://192.168.1.38:9100/metrics   node_exporter
-http://192.168.1.38:8080/          cAdvisor
+http://192.168.1.38:8092/          cAdvisor
 ```
 
 ## Grafana
@@ -69,7 +69,7 @@ Prometheus, Grafana и cAdvisor останавливаются watcher-ом и �
 
 ## Ограничения
 
-- Порты 9090/3000/9100/8080 не публиковать в интернет; это LAN-only.
+- Порты 9091/3002/9100/8092 не публиковать в интернет; это LAN-only.
 - retention Prometheus — 15 дней; при необходимости измените `--storage.tsdb.retention.time` в `apps.json`.
 - Метрики cAdvisor могут быть неполными без дополнительных capabilities; базовые метрики контейнеров доступны.
 - Каталог и конфиги лежат в репозитории; данные — в `/mnt/hdd2/docker/apps/prometheus`.

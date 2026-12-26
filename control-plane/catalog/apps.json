@@ -313,7 +313,7 @@
       "install": {
         "ports": [
           {
-            "host": 8096,
+            "host": 8097,
             "container": 8096
           }
         ],
@@ -666,7 +666,7 @@
             "container_name": "homelab-app-prometheus-prometheus",
             "ports": [
               {
-                "host": 9090,
+                "host": 9091,
                 "container": 9090
               }
             ],
@@ -699,7 +699,7 @@
             "container_name": "homelab-app-prometheus-grafana",
             "ports": [
               {
-                "host": 3000,
+                "host": 3002,
                 "container": 3000
               }
             ],
@@ -775,7 +775,7 @@
             "container_name": "homelab-app-prometheus-cadvisor",
             "ports": [
               {
-                "host": 8080,
+                "host": 8092,
                 "container": 8080
               }
             ],
