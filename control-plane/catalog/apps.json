@@ -325,11 +325,21 @@
           {
             "source": "cache",
             "target": "/cache"
+          },
+          {
+            "source": "/mnt/hdd2/docker/media",
+            "target": "/media",
+            "read_only": true
+          },
+          {
+            "source": "/mnt/hdd1/docker/music",
+            "target": "/music",
+            "read_only": true
           }
         ],
         "environment": {
           "TZ": "Europe/Moscow",
-          "JELLYFIN_PublishedServerUrl": "http://192.168.1.94:8096"
+          "JELLYFIN_PublishedServerUrl": "http://192.168.1.38:8097"
         },
         "cpus": 1.0
       }
