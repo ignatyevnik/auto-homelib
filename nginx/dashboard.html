@@ -11,7 +11,7 @@
             var theme = 'keenetic';
             try {
                 var saved = localStorage.getItem('homelab-theme');
-                if (['keenetic', 'mechanicus', 'matrix'].indexOf(saved) !== -1) theme = saved;
+                if (['keenetic', 'mechanicus', 'matrix', 'imperial'].indexOf(saved) !== -1) theme = saved;
             } catch (e) {}
             document.documentElement.dataset.theme = theme;
         })();
@@ -126,6 +126,115 @@
     --card-deco-color: #5b2a24;
     --service-deco: "✠";
     --header-ornament: "⚙ ✠ ⚙";
+}
+
+/* ==================== IMPERIAL / DARK SIDE COMMAND THEME ==================== */
+:root[data-theme="imperial"] {
+    color-scheme: dark;
+    --font-body: 'Arial Narrow', 'Roboto Condensed', 'Segoe UI', system-ui, sans-serif;
+    --font-display: 'Arial Narrow', 'Roboto Condensed', 'Segoe UI', sans-serif;
+    --bg: #050608;
+    --bg-image:
+        radial-gradient(900px 520px at 50% -18%, rgba(150, 10, 18, 0.22), transparent 68%),
+        radial-gradient(700px 360px at 100% 70%, rgba(90, 0, 8, 0.13), transparent 70%),
+        repeating-linear-gradient(90deg, rgba(255,255,255,.012) 0 1px, transparent 1px 5px),
+        linear-gradient(180deg, #090a0d 0%, #030405 100%);
+    --text: #e6e7e9;
+    --muted: #8b9098;
+    --accent: #e32636;
+    --accent-2: #8f101b;
+    --accent-soft: rgba(227, 38, 54, .13);
+    --on-accent: #fff;
+    --card-bg: linear-gradient(145deg, #15171b, #0b0c0f 72%);
+    --card-border: #35383e;
+    --card-shadow: 0 12px 32px rgba(0,0,0,.48), inset 0 1px rgba(255,255,255,.025);
+    --header-bg: linear-gradient(110deg, #17191e, #090a0d 72%);
+    --header-border: #4a252a;
+    --header-glow: 0 0 34px rgba(170, 12, 28, .13);
+    --title: #f1f1f2;
+    --title-shadow: 0 0 22px rgba(227,38,54,.28);
+    --title-letter: .16em;
+    --skew: 0deg;
+    --badge-bg: #111317;
+    --badge-border: #41444b;
+    --progress-bg: #25272c;
+    --progress-fill: linear-gradient(90deg, #86101c, #f02b3d);
+    --warning-fill: linear-gradient(90deg, #8b4c12, #d99a36);
+    --critical-fill: linear-gradient(90deg, #7b0713, #ff3348);
+    --ok: #8cae9a;
+    --danger: #ff4050;
+    --radius: 3px;
+    --radius-sm: 2px;
+    --bar-radius: 0;
+    --dot-radius: 0;
+    --dot-rotate: 45deg;
+    --card-deco: "";
+    --card-deco-color: #7d1822;
+    --service-deco: "";
+    --header-ornament: "◆  IMPERIAL COMMAND  ◆";
+}
+:root[data-theme="imperial"] body {
+    background-image: var(--bg-image);
+}
+:root[data-theme="imperial"] .header {
+    border-top: 2px solid #a71928;
+    position: relative;
+}
+:root[data-theme="imperial"] .header::after {
+    content: "";
+    position: absolute;
+    left: 0; right: 0; bottom: -1px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, #a71928, #e32636, #a71928, transparent);
+    opacity: .8;
+}
+:root[data-theme="imperial"] .header::before {
+    color: #e32636;
+    font-family: var(--font-display);
+    font-size: 10px;
+    letter-spacing: .32em;
+}
+:root[data-theme="imperial"] .card {
+    background: var(--card-bg);
+}
+:root[data-theme="imperial"] .card::before {
+    content: "";
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 2px;
+    background: linear-gradient(180deg, transparent, rgba(227,38,54,.8), transparent);
+    opacity: .7;
+}
+:root[data-theme="imperial"] .card-title {
+    color: #f0f0f1;
+    letter-spacing: .13em;
+    border-bottom-color: #3a2025;
+}
+:root[data-theme="imperial"] .card-title::after {
+    content: "";
+    flex: 1 1 24px;
+    height: 1px;
+    background: linear-gradient(90deg, #8e1724, transparent);
+    margin-left: 8px;
+}
+:root[data-theme="imperial"] .theme-btn.active {
+    background: linear-gradient(135deg, #b51c2b, #68101a);
+    border-color: #ef3445;
+    color: #fff;
+    box-shadow: 0 0 18px rgba(227,38,54,.24);
+}
+:root[data-theme="imperial"] .server-ip {
+    border-color: #74202a;
+    color: #ff5361;
+    box-shadow: inset 0 0 12px rgba(227,38,54,.08);
+}
+:root[data-theme="imperial"] .metric,
+:root[data-theme="imperial"] .service-card {
+    text-shadow: 0 0 10px rgba(255,255,255,.025);
+}
+:root[data-theme="imperial"] .status-dot,
+:root[data-theme="imperial"] .status-indicator {
+    box-shadow: 0 0 8px currentColor;
 }
 
 :root[data-theme="matrix"] {
@@ -1046,6 +1155,7 @@ h1 {
                     <button class="theme-btn active" data-theme="keenetic" type="button" aria-pressed="true" title="Keenetic / Netcraze">Keenetic</button>
                     <button class="theme-btn" data-theme="mechanicus" type="button" aria-pressed="false" title="Warhammer 40k: Adeptus Mechanicus">Mechanicus</button>
                     <button class="theme-btn" data-theme="matrix" type="button" aria-pressed="false" title="Matrix">Matrix</button>
+                    <button class="theme-btn" data-theme="imperial" type="button" aria-pressed="false" title="Imperial / Dark Side command interface">Imperial</button>
                 </div>
                 <div class="server-ip" id="server-ip">—</div>
             </div>
@@ -1442,11 +1552,12 @@ h1 {
         });
 
         // ==================== ПЕРЕКЛЮЧЕНИЕ ТЕМ ====================
-        const THEMES = ['keenetic', 'mechanicus', 'matrix'];
+        const THEMES = ['keenetic', 'mechanicus', 'matrix', 'imperial'];
         const THEME_COLORS = {
             keenetic: '#080e18',
             mechanicus: '#120d0b',
-            matrix: '#000000'
+            matrix: '#000000',
+            imperial: '#050608'
         };
 
         function applyTheme(theme) {
