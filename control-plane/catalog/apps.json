@@ -771,6 +771,152 @@
           }
         }
       }
+    },
+    {
+      "id": "mealie",
+      "name": "Mealie",
+      "category": "home",
+      "description": "Рецепты, меню и список покупок",
+      "icon": "🍳",
+      "min_ram_mb": 512,
+      "disk_gb": 2,
+      "requires_upgrade": false,
+      "images": [
+        {
+          "ref": "ghcr.io/mealie-recipes/mealie:latest",
+          "role": "main"
+        }
+      ],
+      "install": {
+        "ports": [
+          {
+            "host": 9925,
+            "container": 9925
+          }
+        ],
+        "volumes": [
+          {
+            "source": "data",
+            "target": "/app/data"
+          }
+        ],
+        "environment": {
+          "PUID": "1000",
+          "PGID": "1000",
+          "TZ": "Europe/Moscow",
+          "ALLOW_SIGNUP": "true",
+          "BASE_URL": "http://192.168.1.38:9925"
+        },
+        "mem_limit_mb": 512,
+        "cpus": 1.0
+      }
+    },
+    {
+      "id": "grocy",
+      "name": "Grocy",
+      "category": "home",
+      "description": "Домашние запасы, сроки годности и покупки",
+      "icon": "🧺",
+      "min_ram_mb": 256,
+      "disk_gb": 2,
+      "requires_upgrade": false,
+      "images": [
+        {
+          "ref": "ghcr.io/linuxserver/grocy:latest",
+          "role": "main"
+        }
+      ],
+      "install": {
+        "ports": [
+          {
+            "host": 9283,
+            "container": 9283
+          }
+        ],
+        "volumes": [
+          {
+            "source": "config",
+            "target": "/config"
+          }
+        ],
+        "environment": {
+          "PUID": "1000",
+          "PGID": "1000",
+          "TZ": "Europe/Moscow"
+        },
+        "mem_limit_mb": 256,
+        "cpus": 0.5
+      }
+    },
+    {
+      "id": "actual-budget",
+      "name": "Actual Budget",
+      "category": "finance",
+      "description": "Локальный семейный бюджет и учёт счетов",
+      "icon": "💰",
+      "min_ram_mb": 256,
+      "disk_gb": 2,
+      "requires_upgrade": false,
+      "images": [
+        {
+          "ref": "ghcr.io/actualbudget/actual-server:latest",
+          "role": "main"
+        }
+      ],
+      "install": {
+        "ports": [
+          {
+            "host": 5006,
+            "container": 5006
+          }
+        ],
+        "volumes": [
+          {
+            "source": "data",
+            "target": "/data"
+          }
+        ],
+        "environment": {
+          "TZ": "Europe/Moscow"
+        },
+        "mem_limit_mb": 256,
+        "cpus": 0.5
+      }
+    },
+    {
+      "id": "stirling-pdf",
+      "name": "Stirling PDF",
+      "category": "documents",
+      "description": "Локальные инструменты для PDF: объединение, сжатие, подписи",
+      "icon": "📑",
+      "min_ram_mb": 768,
+      "disk_gb": 3,
+      "requires_upgrade": false,
+      "images": [
+        {
+          "ref": "ghcr.io/stirling-tools/stirling-pdf:latest",
+          "role": "main"
+        }
+      ],
+      "install": {
+        "ports": [
+          {
+            "host": 8100,
+            "container": 8080
+          }
+        ],
+        "volumes": [
+          {
+            "source": "configs",
+            "target": "/configs"
+          }
+        ],
+        "environment": {
+          "TZ": "Europe/Moscow"
+        },
+        "mem_limit_mb": 768,
+        "cpus": 1.0
+      }
     }
   ]
 }

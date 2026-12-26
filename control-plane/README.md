@@ -7,10 +7,10 @@
 
 Сейчас подготовлены:
 
-- **образы**: каталог 12 приложений, включая Prometheus + Grafana, OCI prefetch/load/verify;
+- **образы**: каталог 16 приложений, включая Prometheus + Grafana, OCI prefetch/load/verify;
 - **backend**: FastAPI + SQLite + авторизация + read-only Docker;
 - **frontend**: страница `/apps/` — setup/login, каталог, поиск, контейнеры, события;
-- **установка**: 12 приложений каталога, включая multi-service Paperless-ngx и Prometheus + Grafana;
+- **установка**: 16 приложений каталога, включая multi-service Paperless-ngx и Prometheus + Grafana;
 - **обновления**: проверка digest, ручное применение с backup/rollback;
 - **импорт**: существующие контейнеры можно пометить в панели как imported (read-only);
 - **логи**: SSE-просмотр логов контейнера с fallback на последние 200 строк;
@@ -120,7 +120,7 @@ Nginx пересоздаётся только чтобы подхватить н
 
 ## Каталог
 
-[`catalog/apps.json`](catalog/apps.json) — 12 приложений:
+[`catalog/apps.json`](catalog/apps.json) — 16 приложений:
 
 - Dozzle;
 - Uptime Kuma;
@@ -134,6 +134,10 @@ Nginx пересоздаётся только чтобы подхватить н
 - ASKA Dedicated Server;
 - Valheim Dedicated Server;
 - Prometheus + Grafana (метрики хоста и контейнеров).
+- Mealie (рецепты и меню);
+- Grocy (домашние запасы);
+- Actual Budget (семейный бюджет);
+- Stirling PDF (инструменты для PDF).
 
 Для стека мониторинга конфиги и инструкция лежат в [`catalog/monitoring/`](catalog/monitoring/README.md).
 
