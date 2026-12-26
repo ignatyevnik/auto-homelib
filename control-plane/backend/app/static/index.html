@@ -23,7 +23,14 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; min-height: 100%; }
 body {
-  background: radial-gradient(900px 500px at 15% -10%, #17283d 0%, transparent 60%), var(--bg);
+  background-color: #030812;
+  background-image:
+    linear-gradient(180deg, rgba(2, 7, 18, 0.72), rgba(2, 7, 18, 0.88)),
+    url("backgrounds/homelab-docker-desktop.png");
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
   color: var(--text);
   font-family: 'Segoe UI', system-ui, -apple-system, Arial, sans-serif;
   line-height: 1.45;
@@ -40,10 +47,11 @@ button { cursor: pointer; }
 .auth-card {
   width: min(440px, 100%);
   padding: 24px;
-  background: rgba(16, 23, 34, 0.96);
+  background: rgba(8, 15, 28, 0.90);
   border: 1px solid var(--border);
   border-radius: 14px;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(12px);
 }
 .logo { font-size: 1.05rem; letter-spacing: 0.12em; text-transform: uppercase; }
 .logo b { color: var(--accent); }
@@ -272,6 +280,16 @@ input:focus, select:focus { border-color: var(--accent-2); }
   .shell { padding: 12px; }
   .topbar { align-items: flex-start; }
   .toolbar select { flex-basis: 100%; }
+}
+@media (max-width: 700px) {
+  body {
+    background-image:
+      linear-gradient(180deg, rgba(2, 7, 18, 0.64), rgba(2, 7, 18, 0.86)),
+      url("backgrounds/homelab-docker-mobile.png");
+    background-position: top center;
+    background-size: cover;
+    background-attachment: scroll;
+  }
 }
 </style>
 </head>
