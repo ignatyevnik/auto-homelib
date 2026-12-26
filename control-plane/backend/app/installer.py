@@ -488,6 +488,29 @@ class ApplicationManager:
         log_event(connection, "cleanup", f"cleaned backups for {app_id}", app_id=app_id)
         return {"app_id": app_id, "freed_bytes": max(0, before - after)}
 
+    def remove(self, connection: sqlite3.Connection, app_id: str) -> dict[str, Any]:
+        """Remove an installed app's containers; keep images and appdata."""
+        if not (self.settings.allow_install or self.settings.allow_container_actions):
+            raise InstallError("removal is disabled (CONTROL_PLANE_ALLOW_INSTALL=false)")
+        row = connection.execute("SELECT * FROM apps WHERE id = ?", (app_id,)).fetchone()
+        if not row or not row["installed"]:
+            raise InstallError("app is not installed")
+        # `compose down` without --rmi/--volumes removes containers and the
+        # project network, but keeps images and all bind-mounted appdata.
+        result = self._compose(app_id, ["down"], timeout=180)
+        if result.returncode != 0:
+            detail = (result.stderr or result.stdout or "compose down failed")[-1000:]
+            log_event(connection, "remove_failed", detail, app_id=app_id, level="error")
+            raise InstallError(detail)
+        connection.execute(
+            "UPDATE apps SET installed = 0, enabled = 0, autostart = 0, "
+            "state = 'not_installed', updated_at = ? WHERE id = ?",
+            (utc_now(), app_id),
+        )
+        connection.commit()
+        log_event(connection, "remove", f"removed containers for {app_id}", app_id=app_id)
+        return {"app_id": app_id, "images_kept": True, "data_kept": True}
+
     def _wait_healthy(self, app_id: str, timeout: int = 25) -> bool:
         name = f"homelab-app-{app_id}"
         for _ in range(timeout):

@@ -492,6 +492,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         except InstallError as exc:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
+    @app.post("/api/apps/{app_id}/remove")
+    def remove_app(
+        app_id: str,
+        request: Request,
+        connection: sqlite3.Connection = Depends(get_connection),
+        _: sqlite3.Row = Depends(require_csrf),
+    ) -> dict[str, Any]:
+        app = next((item for item in request.app.state.catalog if item["id"] == app_id), None)
+        if not app:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="app not found")
+        try:
+            result = request.app.state.manager.remove(connection, app_id)
+        except InstallError as exc:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+        return {"ok": True, "app": public_app(app, settings, connection), **result}
+
     @app.post("/api/apps/{app_id}/install")
     def install_app(
         app_id: str,

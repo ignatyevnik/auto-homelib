@@ -569,7 +569,8 @@ input:focus, select:focus { border-color: var(--accent-2); }
         ? `<button class="btn" data-action="start" type="button">Старт</button>
            <button class="btn" data-action="stop" type="button">Стоп</button>
            <button class="btn" data-action="restart" type="button">Рестарт</button>
-           <button class="btn" data-action="update-check" type="button">Обновление</button>`
+           <button class="btn" data-action="update-check" type="button">Обновление</button>
+           <button class="btn danger" data-action="remove" type="button">Удалить</button>`
         : `<button class="btn" data-action="install" type="button" ${installDisabled ? 'disabled' : ''}>${app.installed ? 'Установлено' : 'Установить'}</button>`;
       card.innerHTML = `
         <div class="card-head">
@@ -585,6 +586,7 @@ input:focus, select:focus { border-color: var(--accent-2); }
         button.addEventListener('click', () => {
           if (button.dataset.action === 'install') installApp(app.id);
           else if (button.dataset.action === 'update-check') checkUpdate(app.id);
+          else if (button.dataset.action === 'remove') removeApp(app.id);
           else controlApp(app.id, button.dataset.action);
         });
       });
@@ -606,6 +608,18 @@ input:focus, select:focus { border-color: var(--accent-2); }
     try {
       await api('/apps/' + encodeURIComponent(appId) + '/' + action, { method: 'POST' });
       toast(action === 'stop' ? 'Остановлено' : 'Команда отправлена');
+      await loadApps();
+      await loadContainers();
+    } catch (error) {
+      toast(error.message, true);
+    }
+  }
+
+  async function removeApp(appId) {
+    if (!window.confirm('Удалить контейнеры приложения? Образы и данные сохранятся.')) return;
+    try {
+      await api('/apps/' + encodeURIComponent(appId) + '/remove', { method: 'POST' });
+      toast('Контейнеры удалены; образы и данные сохранены');
       await loadApps();
       await loadContainers();
     } catch (error) {
