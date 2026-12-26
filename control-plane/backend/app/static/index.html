@@ -162,6 +162,17 @@ input:focus, select:focus { border-color: var(--accent-2); }
 .toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
 .toolbar input { flex: 1 1 260px; }
 .toolbar select { flex: 0 1 190px; }
+.storage-info {
+  margin: 0 0 12px;
+  padding: 8px 11px;
+  font-size: 0.95rem;
+  line-height: 1.35;
+  font-weight: 600;
+  color: var(--text);
+  background: rgba(77, 163, 255, 0.08);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; align-items: stretch; }
 .card {
   display: flex;
@@ -332,13 +343,13 @@ input:focus, select:focus { border-color: var(--accent-2); }
   </div>
 
   <main id="tab-catalog">
+    <div id="storage-info" class="storage-info"></div>
     <div class="toolbar">
       <input id="search" type="search" placeholder="Поиск: Dozzle, документы, media…" autocomplete="off">
       <select id="category">
         <option value="">Все категории</option>
       </select>
       <button id="refresh-apps" class="btn" type="button">Обновить</button>
-      <span id="storage-info" class="meta"></span>
     </div>
     <div id="apps-grid" class="grid"></div>
   </main>
